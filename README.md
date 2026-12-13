@@ -10,11 +10,11 @@ Load the whole book — every chapter draft, the world bible, character sheets, 
 
 ## Why big context is the mechanism, not a trick
 
-Novel coherence is the textbook whole-argument task: foreshadowing planted in chapter 1 pays off in chapter 28; a character's voice, injuries, debts, and timelines must not drift. Chunking/RAG summarises chapters and loses exactly the details that contradict. With everything in one 4M-token context, consistency is not checked afterwards — it is structurally guaranteed by visibility, and still verified claim-by-claim in the certificate.
+Novel coherence is the textbook whole-argument task: foreshadowing planted in chapter 1 pays off in chapter 28; a character's voice, injuries, debts, and timelines must not drift. Chunking and RAG pipelines can lose the details that contradict. Canon keeps the source material visible in one request, then verifies claims and conflicts against exact local quotations in its certificate.
 
 ## What this repo is (and is not)
 
-- **Is:** an open, distilled sibling built for the contest — packer, prompts, continuity checker, sample manuscript.
+- **Is:** an open, distilled sibling built for the contest — a standalone Rust CLI/TUI, full-context packer, writer, continuity checker, and sample projects.
 - **Is not:** the author's private book-writer program, which stays closed. This repo contains none of its code.
 
 ## Demo script
@@ -30,12 +30,12 @@ The same engine serves any long-form text that must not contradict its record: m
 
 ## Entry checklist
 
-- [ ] Smoke test: Savant fiction quality + manuscript token count (free API ends 2026-12-13)
-- [ ] Packer: manuscript+bible → single prompt
-- [ ] Continuity checker + certificate output
-- [ ] Next-chapter generation demo
-- [ ] Public repo (this one), README explains Savant's core role — **this file**
-- [ ] Demo video/screenshots; X post tagging @subquadratic `#BuiltWithSavant #contest`
+- [x] Smoke test: Savant fiction quality + manuscript token count
+- [x] Packer: manuscript+bible → single request
+- [x] Continuity checker + certificate output
+- [x] Next-chapter generation demo
+- [x] Public repo with Savant's role documented
+- [ ] Demo video/screenshots and X post tagging @subquadratic `#BuiltWithSavant #contest`
 - [ ] Entry form at subq.ai/contextmax — fields: full name, email, X handle, country of residence, X post link, repo link, team members, 18+ confirmation + rules agreement. Entry counts only when post AND form both in. Deadline 2026-12-15 11:59pm PT
 
 ## Rules facts (verified 2026-12-12, subq.ai/contextmax/rules)
