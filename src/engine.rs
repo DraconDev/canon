@@ -42,6 +42,27 @@ fn cite(s: &[Source], p: &str, q: &str) -> Result<String> {
         q.replace('\n', "\n> ")
     ))
 }
+// Index complete sentences from the draft, then scan the originals once.
+fn echoes(originals: &[Source], draft: &Source) -> Result<String> {
+    let mut phrases: std::collections::HashSet<_> = sentences(&draft.text).collect();
+    let mut text = String::new();
+    for source in originals {
+        for phrase in sentences(&source.text) {
+            if phrases.remove(phrase) {
+                text += &format!(
+                    "\n## Repeated wording{}\n",
+                    cite(std::slice::from_ref(source), &source.path, phrase)?
+                );
+            }
+        }
+    }
+    Ok(text)
+}
+fn sentences(text: &str) -> impl Iterator<Item = &str> {
+    text.split_inclusive(['.', '!', '?', '\n'])
+        .map(str::trim)
+        .filter(|s| s.split_whitespace().take(6).count() == 6)
+}
 impl Review {
     fn report(&self, s: &[Source]) -> Result<String> {
         ensure!(
@@ -73,7 +94,18 @@ async fn review(m: &Model, s: &[Source], target: &str) -> Result<(String, bool)>
     for i in 0..2 {
         let raw = m.ask(s, &task, true).await?;
         let r: Review = serde_json::from_str(&raw)?;
-        match r.report(s) {
+        let checked = r.report(s).and_then(|mut report| {
+            if target.starts_with("new draft ") {
+                let (draft, originals) = s.split_last().context("Missing draft")?;
+                ensure!(
+                    !r.evidence.iter().any(|e| e.path == draft.path),
+                    "Never cite the new draft as its own evidence"
+                );
+                report += &echoes(originals, draft)?;
+            }
+            Ok(report)
+        });
+        match checked {
             Ok(text) => return Ok((text, !r.conflicts.is_empty())),
             Err(e) if i == 0 => task += &format!(" Retry. Correct this citation error: {e}"),
             Err(e) => return Err(e),
@@ -193,6 +225,19 @@ pub async fn execute(root: PathBuf, job: Job, log: Log) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn detects_opening_callback() {
+        let originals = sources(Path::new("examples/book"), true).unwrap();
+        let draft = Source {
+            path: "new".into(),
+            text: "I knocked. Two quick taps, a scrape with the heel, one last tap.".into(),
+        };
+        assert!(
+            echoes(&originals, &draft)
+                .unwrap()
+                .contains("manuscript/0001.md:3")
+        );
+    }
     #[test]
     fn literal_evidence_only() {
         let files = [Source {
