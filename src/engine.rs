@@ -1,89 +1,191 @@
-use crate::{model::{Log,Model},project::*,Job};
-use anyhow::{Result,Context,ensure,bail};
+use crate::{
+    Job,
+    model::{Log, Model},
+    project::*,
+};
+use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
-use std::path::{Path,PathBuf};
+use std::path::{Path, PathBuf};
 
 #[derive(Deserialize)]
-struct Evidence{claim:String,path:String,quote:String}
+struct Evidence {
+    claim: String,
+    path: String,
+    quote: String,
+}
 #[derive(Deserialize)]
-struct Conflict{issue:String,path:String,quote:String,other_path:String,other_quote:String}
+struct Conflict {
+    issue: String,
+    path: String,
+    quote: String,
+    other_path: String,
+    other_quote: String,
+}
 #[derive(Deserialize)]
-struct Review{evidence:Vec<Evidence>, conflicts:Vec<Conflict>}
-fn cite(s:&[Source],p:&str,q:&str)->Result<String>{
- let f=s.iter().find(|f|f.path==p).with_context(||format!("Unknown source {p}"))?;
- ensure!(!q.trim().is_empty(),"Empty quotation");
- let offset=f.text.find(q).with_context(||format!("Quotation missing from {p}: {q}"))?;
- let line=f.text[..offset].bytes().filter(|&b|b==b'\n').count()+1;
- Ok(format!("\n\n> {}\n\n— `{p}:{line}`",q.replace('\n',"\n> ")))
+struct Review {
+    evidence: Vec<Evidence>,
+    conflicts: Vec<Conflict>,
 }
-impl Review{
- fn report(&self,s:&[Source])->Result<String>{
- ensure!(!self.evidence.is_empty()||!self.conflicts.is_empty(),"Review had no evidence");
- let mut out=format!("# Continuity review\n\n{} possible conflicts. Quotes checked locally. Interpretations by Savant.\n",self.conflicts.len());
- for c in &self.conflicts{
- out+=&format!("\n## Conflict · {}{}{}\n",c.issue,cite(s,&c.path,&c.quote)?,cite(s,&c.other_path,&c.other_quote)?);
- }
- for e in &self.evidence{out+=&format!("\n## {}{}\n",e.claim,cite(s,&e.path,&e.quote)?);}
- Ok(out)
- }
+fn cite(s: &[Source], p: &str, q: &str) -> Result<String> {
+    let f = s
+        .iter()
+        .find(|f| f.path == p)
+        .with_context(|| format!("Unknown source {p}"))?;
+    ensure!(!q.trim().is_empty(), "Empty quotation");
+    let offset = f
+        .text
+        .find(q)
+        .with_context(|| format!("Quotation missing from {p}: {q}"))?;
+    let line = f.text[..offset].bytes().filter(|&b| b == b'\n').count() + 1;
+    Ok(format!(
+        "\n\n> {}\n\n— `{p}:{line}`",
+        q.replace('\n', "\n> ")
+    ))
 }
-async fn review(m:&Model,s:&[Source],target:&str)->Result<(String,bool)>{
- let mut task=format!("Audit {target}. Identify contradictions in chronology, voice, identities and rules. For a new draft only flag conflicts introduced by it. For each established factual claim give evidence from the original sources, excluding the new draft. Distinguish creative inventions from contradictions. For conflicts provide both passages. Use exact path fields and short literal contiguous quotes copied character for character. Provide at least one evidence item or conflict.");
- for i in 0..2{
- let raw=m.ask(s,&task,true).await?;
- let r:Review=serde_json::from_str(&raw)?;
- match r.report(s){Ok(text)=>return Ok((text,!r.conflicts.is_empty())),Err(e) if i==0=>task+=&format!(" Retry. Correct this citation error: {e}"),Err(e)=>return Err(e)}
- }
- unreachable!()
+impl Review {
+    fn report(&self, s: &[Source]) -> Result<String> {
+        ensure!(
+            !self.evidence.is_empty() || !self.conflicts.is_empty(),
+            "Review had no evidence"
+        );
+        let mut out = format!(
+            "# Continuity review\n\n{} possible conflicts. Quotes checked locally. Interpretations by Savant.\n",
+            self.conflicts.len()
+        );
+        for c in &self.conflicts {
+            out += &format!(
+                "\n## Conflict · {}{}{}\n",
+                c.issue,
+                cite(s, &c.path, &c.quote)?,
+                cite(s, &c.other_path, &c.other_quote)?
+            );
+        }
+        for e in &self.evidence {
+            out += &format!("\n## {}{}\n", e.claim, cite(s, &e.path, &e.quote)?);
+        }
+        Ok(out)
+    }
 }
-fn report_path(root:&Path,name:&str)->PathBuf{
- let dir=root.join("reports");
- (1..).map(|n|dir.join(format!("{name}-{n}.md"))).find(|p|!p.exists()).unwrap()
+async fn review(m: &Model, s: &[Source], target: &str) -> Result<(String, bool)> {
+    let mut task = format!(
+        "Audit {target}. Identify contradictions in chronology, voice, identities and rules. For a new draft only flag conflicts introduced by it. For each established factual claim give evidence from the original sources, excluding the new draft. Distinguish creative inventions from contradictions. For conflicts provide both passages. Use exact path fields and short literal contiguous quotes copied character for character. Provide at least one evidence item or conflict."
+    );
+    for i in 0..2 {
+        let raw = m.ask(s, &task, true).await?;
+        let r: Review = serde_json::from_str(&raw)?;
+        match r.report(s) {
+            Ok(text) => return Ok((text, !r.conflicts.is_empty())),
+            Err(e) if i == 0 => task += &format!(" Retry. Correct this citation error: {e}"),
+            Err(e) => return Err(e),
+        }
+    }
+    unreachable!()
 }
-pub async fn execute(root:PathBuf,job:Job,log:Log)->Result<()>{
- let say=|v:String|{let _=log.send(v);};
- if let Job::Compile{output}=job{compile(&root,&output)?;say(format!("Compiled {}",output.display()));return Ok(())}
- let docs=matches!(job,Job::Generate{..});
- let mut s=sources(&root,!docs)?;
- say(stats(&s));
- if matches!(job,Job::Context){for f in s{say(f.path)}return Ok(())}
- let m=Model::new(log.clone())?;
- let (count,task,document)=match job{
- Job::Audit=>{
- say("Auditing manuscript…".into());
- let (report,_)=review(&m,&s,"the whole manuscript against the bible and documents").await?;
- let path=report_path(&root,"audit");save(&path,&report)?;say(format!("Saved {}",path.display()));return Ok(())
- }
- Job::Generate{output,task,..}=>(1,task,Some(output)),
- Job::Write{chapters,task}=>(chapters,task,None),
- _=>unreachable!()
- };
- ensure!(count>0,"Specify one or more chapters");
- for i in 1..=count {
- let n=chapters(&s).count()+1;
- let path=document.clone().unwrap_or_else(||root.join(chapter(n)));
- let cert=if docs{path.with_extension("review.md")}else{report_path(&root,&format!("{n:04}"))};
- ensure!(!path.exists()&&!cert.exists()&&path!=cert,"Output or certificate already exists");
- let mut prompt=if docs{format!("Write a detailed Markdown report. Cite paths inline, reconcile exceptions and preserve specific details. {task}")}else{
- format!("Write chapter {n}, chapter {i} of {count} requested this run. Follow canon.toml, outline and style. Plan the next scene, advance the plot, pay off earlier details naturally. Return only finished Markdown with chapter heading. {task}")};
- say(format!("Drafting {} ({i}/{count})",path.display()));
- let name=chapter(n);let target=if docs{"NEW_DRAFT"}else{name.to_str().unwrap()};
- for attempt in 0..2{
- let draft=m.ask(&s,&prompt,false).await?;
- say("Checking continuity and quotations…".into());
- s.push(Source{path:target.into(),text:draft});
- let (report,conflict)=review(&m,&s,&format!("new draft {target}")).await?;
- let file=s.pop().unwrap();
- if conflict{
- if attempt==0{say("Revising conflicts…".into());prompt+=&format!("\nRevise this draft:\n{}\nResolve these issues:\n{report}",file.text);continue}
- save(&cert,&report)?;bail!("Unresolved conflicts. See {}",cert.display());
- }
- ensure!(sources(&root,!docs)?==s,"Sources changed while writing. Run again.");
- save(&cert,&report)?;
- save(&path,&file.text)?;
- say(format!("Saved {} and {}",path.display(),cert.display()));
- s.push(file);s.sort_by(|a,b|a.path.cmp(&b.path));break
- }
- }
- Ok(())
+fn report_path(root: &Path, name: &str) -> PathBuf {
+    let dir = root.join("reports");
+    (1..)
+        .map(|n| dir.join(format!("{name}-{n}.md")))
+        .find(|p| !p.exists())
+        .unwrap()
+}
+pub async fn execute(root: PathBuf, job: Job, log: Log) -> Result<()> {
+    let say = |v: String| {
+        let _ = log.send(v);
+    };
+    if let Job::Compile { output } = job {
+        compile(&root, &output)?;
+        say(format!("Compiled {}", output.display()));
+        return Ok(());
+    }
+    let docs = matches!(job, Job::Generate { .. });
+    let mut s = sources(&root, !docs)?;
+    say(stats(&s));
+    if matches!(job, Job::Context) {
+        for f in s {
+            say(f.path)
+        }
+        return Ok(());
+    }
+    let m = Model::new(log.clone())?;
+    let (count, task, document) = match job {
+        Job::Audit => {
+            say("Auditing manuscript…".into());
+            let (report, _) = review(
+                &m,
+                &s,
+                "the whole manuscript against the bible and documents",
+            )
+            .await?;
+            let path = report_path(&root, "audit");
+            save(&path, &report)?;
+            say(format!("Saved {}", path.display()));
+            return Ok(());
+        }
+        Job::Generate { output, task, .. } => (1, task, Some(output)),
+        Job::Write { chapters, task } => (chapters, task, None),
+        _ => unreachable!(),
+    };
+    ensure!(count > 0, "Specify one or more chapters");
+    for i in 1..=count {
+        let n = chapters(&s).count() + 1;
+        let path = document.clone().unwrap_or_else(|| root.join(chapter(n)));
+        let cert = if docs {
+            path.with_extension("review.md")
+        } else {
+            report_path(&root, &format!("{n:04}"))
+        };
+        ensure!(
+            !path.exists() && !cert.exists() && path != cert,
+            "Output or certificate already exists"
+        );
+        let mut prompt = if docs {
+            format!(
+                "Write a detailed Markdown report. Cite paths inline, reconcile exceptions and preserve specific details. {task}"
+            )
+        } else {
+            format!(
+                "Write chapter {n}, chapter {i} of {count} requested this run. Follow canon.toml, outline and style. Plan the next scene, advance the plot, pay off earlier details naturally. Return only finished Markdown with chapter heading. {task}"
+            )
+        };
+        say(format!("Drafting {} ({i}/{count})", path.display()));
+        let name = chapter(n);
+        let target = if docs {
+            "NEW_DRAFT"
+        } else {
+            name.to_str().unwrap()
+        };
+        for attempt in 0..2 {
+            let draft = m.ask(&s, &prompt, false).await?;
+            say("Checking continuity and quotations…".into());
+            s.push(Source {
+                path: target.into(),
+                text: draft,
+            });
+            let (report, conflict) = review(&m, &s, &format!("new draft {target}")).await?;
+            let file = s.pop().unwrap();
+            if conflict {
+                if attempt == 0 {
+                    say("Revising conflicts…".into());
+                    prompt += &format!(
+                        "\nRevise this draft:\n{}\nResolve these issues:\n{report}",
+                        file.text
+                    );
+                    continue;
+                }
+                save(&cert, &report)?;
+                bail!("Unresolved conflicts. See {}", cert.display());
+            }
+            ensure!(
+                sources(&root, !docs)? == s,
+                "Sources changed while writing. Run again."
+            );
+            save(&cert, &report)?;
+            save(&path, &file.text)?;
+            say(format!("Saved {} and {}", path.display(), cert.display()));
+            s.push(file);
+            s.sort_by(|a, b| a.path.cmp(&b.path));
+            break;
+        }
+    }
+    Ok(())
 }
