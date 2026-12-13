@@ -44,3 +44,27 @@ The same engine serves any long-form text that must not contradict its record: m
 - Meaningful Savant use for the core long-context work required; other models allowed alongside
 - Code public (any license) until winners announced (week of 2026-12-21)
 - Prizes half cash / half SubQ API credits
+
+## Running Canon
+
+Canon is a standalone Rust application. It does not require Pi. Pi's local SubQ configuration is used as a convenience when `~/.config/subq/key` exists. You can also set `SUBQ_API_KEY` explicitly.
+
+```bash
+cargo run -- init examples/my-book --author "Your name" --concept "A lighthouse keeper finds a map in the fog"
+cargo run -- --project examples/my-book context
+cargo run -- --project examples/my-book write --chapters 1 --task "Open with the first discovery"
+cargo run -- --project examples/my-book audit
+cargo run -- --project examples/my-book compile --output examples/my-book/book.md
+cargo run -- --project examples/my-book generate --sources examples/records --output examples/records/report.md
+cargo run
+```
+
+The last command opens the TUI. The CLI and TUI share the same engine. Canon sends the complete project context to Savant, drafts the requested work, checks source quotations locally, and saves a draft with a continuity report. A failed citation is treated as a failed review rather than silently presented as evidence.
+
+Try the included demos without making a model request.
+
+```bash
+cargo run -- --project examples/book context
+cargo run -- --project examples/book compile --output /tmp/canon-book.md
+cargo test --release
+```
