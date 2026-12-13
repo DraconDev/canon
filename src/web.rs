@@ -86,17 +86,20 @@ async fn files(State(state): State<AppState>) -> Result<impl IntoResponse, ApiRe
     let sources = project::sources(&state.root, true).map_err(ApiRejection::from)?;
     let mut entries = sources
         .into_iter()
-            .map(|source| {
-                serde_json::json!({
-                    "path": source.path,
-                    "chars": source.text.chars().count()
-                })
+        .map(|source| {
+            serde_json::json!({
+                "path": source.path,
+                "chars": source.text.chars().count()
             })
-            .collect::<Vec<_>>();
+        })
+        .collect::<Vec<_>>();
     if let Ok(report_dir) = std::fs::read_dir(state.root.join("reports")) {
         for entry in report_dir.flatten() {
             let path = entry.path();
-            if entry.file_type().map(|kind| kind.is_file()).unwrap_or(false)
+            if entry
+                .file_type()
+                .map(|kind| kind.is_file())
+                .unwrap_or(false)
                 && path.extension().is_some_and(|extension| {
                     extension.eq_ignore_ascii_case("md") || extension.eq_ignore_ascii_case("txt")
                 })
@@ -208,7 +211,10 @@ fn safe_path(root: &Path, relative: &str) -> Result<PathBuf> {
         .as_os_str()
         .to_string_lossy();
     ensure!(
-        matches!(first.as_ref(), "manuscript" | "bible" | "documents" | "reports"),
+        matches!(
+            first.as_ref(),
+            "manuscript" | "bible" | "documents" | "reports"
+        ),
         "Only project text folders are available"
     );
     let path = root.join(relative_path);
