@@ -10,6 +10,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use std::{
     path::{Path, PathBuf},
+    process::Stdio,
     sync::Arc,
 };
 use tokio::sync::mpsc;
@@ -50,10 +51,41 @@ fn one() -> usize {
 pub async fn serve(root: PathBuf, host: String, port: u16) -> Result<()> {
     project::book(&root)
         .context("The web workspace needs a Canon project. Run canon init first")?;
+    let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
+    let address = listener.local_addr()?;
+    println!("Canon web workspace listening at http://{address}");
+    axum::serve(listener, router(root)).await?;
+    Ok(())
+}
+
+pub async fn launch(root: PathBuf) -> Result<()> {
+    project::book(&root).context("The webview needs a Canon project. Run canon init first")?;
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?;
+    let address = listener.local_addr()?;
+    let server = tokio::spawn(async move { axum::serve(listener, router(root)).await });
+    let url = format!("http://{address}");
+    let mut command = std::process::Command::new("chromium");
+    command
+        .arg("--app=".to_owned() + &url)
+        .arg("--new-window")
+        .arg("--no-first-run")
+        .arg("--no-default-browser-check")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    let mut child = command.spawn().context("Canon needs Chromium to launch its webview window. Install Chromium or run canon serve for a browser URL.")?;
+    println!("Canon webview opened at {url}");
+    let status = tokio::task::spawn_blocking(move || child.wait()).await??;
+    server.abort();
+    anyhow::ensure!(status.success(), "The Canon webview closed with {status}");
+    Ok(())
+}
+
+fn router(root: PathBuf) -> Router {
     let state = AppState {
         root: Arc::new(root),
     };
-    let app = Router::new()
+    Router::new()
         .route("/", get(index))
         .route("/api/project", get(project_info))
         .route("/api/files", get(files))
@@ -62,11 +94,7 @@ pub async fn serve(root: PathBuf, host: String, port: u16) -> Result<()> {
         .route("/api/write", post(write))
         .route("/api/audit", post(audit))
         .layer(CorsLayer::permissive())
-        .with_state(state);
-    let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
-    println!("Canon web workspace listening at http://{host}:{port}");
-    axum::serve(listener, app).await?;
-    Ok(())
+        .with_state(state)
 }
 
 async fn index() -> Html<&'static str> {
