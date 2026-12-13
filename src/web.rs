@@ -103,14 +103,13 @@ async fn files(State(state): State<AppState>) -> Result<impl IntoResponse, ApiRe
                 && path.extension().is_some_and(|extension| {
                     extension.eq_ignore_ascii_case("md") || extension.eq_ignore_ascii_case("txt")
                 })
+                && let Ok(text) = std::fs::read_to_string(&path)
             {
-                if let Ok(text) = std::fs::read_to_string(&path) {
-                    entries.push(serde_json::json!({
-                        "path": format!("reports/{}", entry.file_name().to_string_lossy()),
-                        "chars": text.chars().count(),
-                        "readonly": true
-                    }));
-                }
+                entries.push(serde_json::json!({
+                    "path": format!("reports/{}", entry.file_name().to_string_lossy()),
+                    "chars": text.chars().count(),
+                    "readonly": true
+                }));
             }
         }
     }
