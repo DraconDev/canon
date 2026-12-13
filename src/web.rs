@@ -140,7 +140,7 @@ async fn save(
             "Only existing manuscript, bible, and document files can be edited"
         )));
     }
-    project::save(&path, &request.text).map_err(ApiRejection::from)?;
+    project::replace(&path, &request.text).map_err(ApiRejection::from)?;
     Ok(Json(serde_json::json!({ "saved": request.path })))
 }
 

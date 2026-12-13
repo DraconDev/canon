@@ -27,6 +27,18 @@ pub fn save(path: &Path, body: &str) -> Result<()> {
     })?;
     Ok(())
 }
+pub fn replace(path: &Path, body: &str) -> Result<()> {
+    let dir = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+    tmp.write_all(body.as_bytes())?;
+    tmp.flush()?;
+    std::fs::rename(tmp.path(), path)
+        .with_context(|| format!("Cannot replace {}", path.display()))?;
+    Ok(())
+}
 pub fn init(root: &Path, b: Book) -> Result<()> {
     ensure!(!b.concept.trim().is_empty(), "Enter a concept");
     ensure!(
