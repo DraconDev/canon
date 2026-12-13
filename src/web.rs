@@ -1,4 +1,4 @@
-use crate::{engine, project, Job};
+use crate::{Job, engine, project};
 use anyhow::{Context, Result, ensure};
 use axum::{
     Router,
@@ -8,7 +8,10 @@ use axum::{
     routing::{get, post},
 };
 use serde::{Deserialize, Serialize};
-use std::{path::{Path, PathBuf}, sync::Arc};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 use tokio::sync::mpsc;
 use tower_http::cors::CorsLayer;
 
@@ -45,7 +48,8 @@ fn one() -> usize {
 }
 
 pub async fn serve(root: PathBuf, host: String, port: u16) -> Result<()> {
-    project::book(&root).context("The web workspace needs a Canon project. Run canon init first")?;
+    project::book(&root)
+        .context("The web workspace needs a Canon project. Run canon init first")?;
     let state = AppState {
         root: Arc::new(root),
     };
@@ -69,9 +73,7 @@ async fn index() -> Html<&'static str> {
     Html(include_str!("../web/index.html"))
 }
 
-async fn project_info(
-    State(state): State<AppState>,
-) -> Result<impl IntoResponse, ApiRejection> {
+async fn project_info(State(state): State<AppState>) -> Result<impl IntoResponse, ApiRejection> {
     let book = project::book(&state.root).map_err(ApiRejection::from)?;
     let sources = project::sources(&state.root, true).map_err(ApiRejection::from)?;
     Ok(Json(serde_json::json!({
@@ -100,7 +102,8 @@ async fn file(
     Query(query): Query<FileQuery>,
 ) -> Result<impl IntoResponse, ApiRejection> {
     let path = safe_path(&state.root, &query.path).map_err(ApiRejection::from)?;
-    let text = std::fs::read_to_string(path).map_err(ApiRejection::from)?;
+    let text =
+        std::fs::read_to_string(path).map_err(|error| ApiRejection(anyhow::Error::from(error)))?;
     Ok(Json(serde_json::json!({
         "path": query.path,
         "text": text
@@ -112,11 +115,11 @@ async fn save(
     Json(request): Json<SaveRequest>,
 ) -> Result<impl IntoResponse, ApiRejection> {
     let path = safe_path(&state.root, &request.path).map_err(ApiRejection::from)?;
-    ensure!(
-        path.exists(),
-        "Only existing manuscript, bible, and document files can be edited"
-    )
-    .map_err(ApiRejection::from)?;
+    if !path.exists() {
+        return Err(ApiRejection(anyhow::anyhow!(
+            "Only existing manuscript, bible, and document files can be edited"
+        )));
+    }
     project::save(&path, &request.text).map_err(ApiRejection::from)?;
     Ok(Json(serde_json::json!({ "saved": request.path })))
 }
@@ -125,11 +128,11 @@ async fn write(
     State(state): State<AppState>,
     Json(request): Json<WriteRequest>,
 ) -> Result<impl IntoResponse, ApiRejection> {
-    ensure!(
-        request.chapters > 0 && request.chapters <= 12,
-        "Chapters must be between 1 and 12"
-    )
-    .map_err(ApiRejection::from)?;
+    if !(1..=12).contains(&request.chapters) {
+        return Err(ApiRejection(anyhow::anyhow!(
+            "Chapters must be between 1 and 12"
+        )));
+    }
     let (sender, mut receiver) = mpsc::unbounded_channel();
     let root = (*state.root).clone();
     let worker = tokio::spawn(async move {
