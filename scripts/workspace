@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$PWD
+project="$HOME/.local/share/canon/last-crossing"
+unit="$HOME/.config/systemd/user/canon-workspace.service"
+entry="$HOME/.local/share/applications/canon.desktop"
+bin="${CARGO_HOME:-$HOME/.cargo}/bin/canon"
+url=http://127.0.0.1:43127
+case "${1:-open}" in
+  install)
+    if [[ -d /nix/store ]] && ! pkg-config --exists harfbuzz; then
+      for dir in /nix/store/*-harfbuzz-*-dev/lib/pkgconfig; do
+        if [[ -f "$dir/harfbuzz.pc" ]]; then
+          export PKG_CONFIG_PATH="${PKG_CONFIG_PATH:-}:$dir"
+          break
+        fi
+      done
+    fi
+    cargo install --locked --path .
+    mkdir -p "$(dirname "$unit")" "$(dirname "$entry")" "$(dirname "$project")"
+    if [[ ! -e "$project" ]]; then
+      cp -R examples/book "$project"
+      cp examples/results/audit-1.md "$project/reports/sample-audit.md"
+    fi
+    cat > "$unit" <<UNIT
+[Unit]
+Description=Canon local writing workspace
+
+[Service]
+ExecStart="$bin" --project "$project" serve --port 43127
+Environment="CANON_DEV_INDEX=$root/web/index.html"
+Restart=on-failure
+RestartSec=3
+UMask=0077
+
+[Install]
+WantedBy=default.target
+UNIT
+    cat > "$entry" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Canon
+Comment=Open the local writing workspace
+Exec="$root/scripts/workspace"
+Icon=accessories-text-editor
+Categories=Office;WordProcessor;
+Terminal=false
+DESKTOP
+    systemctl --user daemon-reload
+    systemctl --user enable canon-workspace.service
+    systemctl --user restart canon-workspace.service
+    ;;
+  stop) exec systemctl --user disable --now canon-workspace.service ;;
+  open) systemctl --user start canon-workspace.service ;;
+  *) echo "Usage: $0 [install|open|stop]" >&2; exit 2 ;;
+esac
+curl --noproxy '*' --retry 8 --retry-delay 1 --retry-connrefused --fail --silent --show-error "$url/api/project" >/dev/null
+echo "Canon is available at $url"
+if [[ ${1:-open} == open ]]; then exec "$bin"; fi

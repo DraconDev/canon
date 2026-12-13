@@ -2,7 +2,7 @@
 
 **A standalone Rust auto-writer that keeps the full manuscript in view and checks each new chapter against the originals.**
 
-Install with `cargo install --path . --locked` and launch with `canon`. Use `canon -p examples/book` to open the sample directly.
+On Linux, run `./scripts/workspace install` once, then open **Canon** from the application menu or run `canon`.
 
 Contest entry (SubQ Contextmaxxing, deadline 2026-12-15 11:59pm PT) — targeting **Best Document Intelligence** ($5,000: half cash / half credits), with Grand Prize ($20,000) spectacle eligibility.
 
@@ -44,19 +44,33 @@ The same engine serves any long-form text that must not contradict its record: m
 
 ## Running Canon
 
-Canon is a standalone Rust application. The browser workspace is the primary interface for reading and editing text. Canon launches it in an app-style Chromium webview window. It does not require Pi. Pi's local SubQ configuration is used as a convenience when `~/.config/subq/key` exists. You can also set `SUBQ_API_KEY` explicitly.
+The Linux desktop app embeds WebKitGTK in a Rust window. Install Rust, pkg-config, GTK 3 and WebKitGTK 4.1 development files. The persistent launcher also uses systemd user services and curl.
 
 ```bash
-cargo run -- init examples/my-book --author "Your name" --concept "A lighthouse keeper finds a map in the fog"
-cargo run -- --project examples/my-book context
-cargo run -- --project examples/my-book write --chapters 1 --task "Open with the first discovery"
-cargo run -- --project examples/my-book audit
-cargo run -- --project examples/my-book compile --output examples/my-book/book.md
-cargo run -- generate --sources examples/records --output report.md
-cargo run
+./scripts/workspace install
+./scripts/workspace
 ```
 
-The last command starts the web workspace at `http://127.0.0.1:3000`. The default binary launches an app-style Chromium webview and owns the local server until the window closes. `canon serve` keeps the server attached to your browser. Canon sends the complete project context to Savant, drafts the requested work, checks source quotations locally, and saves a draft with a continuity report. A failed citation is treated as a failed review rather than silently presented as evidence.
+The installer creates a writable copy of the example in `~/.local/share/canon/last-crossing` on first use. It starts a user service at [127.0.0.1:43127](http://127.0.0.1:43127) that stays up after the window closes and starts again at login. The desktop shortcut opens that workspace. The service is local to this computer and has no user accounts.
+
+- Edit `web/index.html` and press Ctrl+R after saving your manuscript. The service reads the page from this checkout on every refresh.
+- After Rust changes, rerun `./scripts/workspace install` to rebuild and restart. Existing books are preserved.
+- Run `./scripts/workspace stop` to disable the background service. The shortcut can start it again.
+- Use `canon -p PATH` for a separate window on any initialized book. Inside a book directory, `canon` opens that book. These windows run their own temporary server.
+- Use `canon -p PATH serve --port 3000` for a browser at `http://127.0.0.1:3000`.
+
+The editor saves manuscript, bible and document files. Reports and project configuration are read-only. Reading and editing work offline. Writing and auditing send the full project to Savant using `SUBQ_API_KEY` or `~/.config/subq/key`. The service uses its own environment.
+
+### Automation
+
+```bash
+canon init my-book --author "Your name" --concept "A lighthouse keeper finds a map in the fog"
+canon -p my-book context
+canon -p my-book write --chapters 1 --task "Open with the first discovery"
+canon -p my-book audit
+canon -p my-book compile --output my-book/book.md
+canon generate --sources examples/records --output report.md
+```
 
 Run the complete walkthrough with:
 
@@ -75,16 +89,3 @@ cargo run -- --project examples/book context
 cargo run -- --project examples/book compile --output /tmp/canon-book.md
 cargo test --release
 ```
-
-### Browser workspace
-
-Start Canon from an initialized project and open the printed local URL.
-
-```bash
-cargo install --path . --locked
-canon --project examples/book
-# or serve the webview to a browser yourself
-canon --project examples/book serve --port 3000
-```
-
-The default launch opens a desktop webview window. The workspace has a file navigator, manuscript editor, save action, full-context writing action, continuity audit, project context statistics, and activity log. It only exposes the project's `manuscript/`, `bible/`, and `documents/` folders to the browser. The Rust process owns the local server and closes it when the webview exits.
