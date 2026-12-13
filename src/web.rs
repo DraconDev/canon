@@ -9,6 +9,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
+    fs,
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -118,13 +119,21 @@ fn router(root: PathBuf, address: String) -> Router {
         root: Arc::new(root),
     };
     Router::new()
-        .route("/", get(index))
+        .route("/api/brief", post(brief))
+        .route("/api/chapter", post(new_chapter))
+        .route("/api/export", get(export))
         .route("/api/project", get(project_info))
         .route("/api/files", get(files))
         .route("/api/file", get(file))
         .route("/api/save", post(save))
         .route("/api/write", post(write))
         .route("/api/audit", post(audit))
+        .route_layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            select_book,
+        ))
+        .route("/", get(index))
+        .route("/api/books", get(library).post(create_book))
         .layer(axum::middleware::from_fn(
             move |req: axum::extract::Request, next: axum::middleware::Next| {
                 let address = address.clone();
@@ -163,23 +172,192 @@ async fn index() -> Html<String> {
     )
 }
 
-async fn project_info(State(state): State<AppState>) -> Result<impl IntoResponse, ApiRejection> {
+// Books created in the workspace stay outside the source folders sent to Savant.
+fn library_dir(root: &Path) -> Result<PathBuf> {
+    let dir = root.join(".canon-books");
+    ensure!(!dir.is_symlink(), "Linked libraries are unavailable");
+    Ok(dir)
+}
+fn selected(root: &Path, id: &str) -> Result<PathBuf> {
+    let path = if id.is_empty() {
+        root.to_owned()
+    } else {
+        ensure!(
+            id.len() <= 80 && id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-'),
+            "Invalid book ID"
+        );
+        let path = library_dir(root)?.join(id);
+        ensure!(path.is_dir() && !path.is_symlink(), "Unknown book");
+        path
+    };
+    safe_path(&path, "canon.toml")?;
+    Ok(path)
+}
+async fn select_book(
+    State(state): State<AppState>,
+    mut req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Result<axum::response::Response, ApiRejection> {
+    let id = req
+        .headers()
+        .get("x-canon-book")
+        .map(|h| h.to_str().unwrap_or("!"))
+        .unwrap_or("");
+    let root = Arc::new(selected(&state.root, id)?);
+    req.extensions_mut().insert(AppState { root });
+    Ok(next.run(req).await)
+}
+fn title(root: &Path) -> Result<String> {
+    let table = fs::read_to_string(root.join("canon.toml"))?.parse::<toml::Table>()?;
+    Ok(table
+        .get("title")
+        .and_then(|v| v.as_str())
+        .or_else(|| table.get("concept")?.as_str()?.split('.').next())
+        .unwrap_or("Untitled")
+        .chars()
+        .take(100)
+        .collect())
+}
+async fn library(State(state): State<AppState>) -> Result<impl IntoResponse, ApiRejection> {
+    let mut books = vec![serde_json::json!({"id":"","title":title(&selected(&state.root,"")?)?})];
+    let dir = library_dir(&state.root)?;
+    if dir.exists() {
+        for entry in fs::read_dir(dir).context("Cannot list books")?.flatten() {
+            let id = entry.file_name().to_string_lossy().into_owned();
+            if let Ok(path) = selected(&state.root, &id)
+                && let Ok(name) = title(&path)
+            {
+                books.push(serde_json::json!({"id":id,"title":name}));
+            }
+        }
+    }
+    Ok(Json(books))
+}
+#[derive(Deserialize)]
+struct Brief {
+    title: String,
+    author: String,
+    concept: String,
+    style: String,
+}
+impl Brief {
+    fn config(&self, mut table: toml::Table) -> Result<String> {
+        ensure!(
+            !self.title.trim().is_empty() && !self.concept.trim().is_empty(),
+            "Enter a title and a premise"
+        );
+        for (k, v) in [
+            ("title", &self.title),
+            ("author", &self.author),
+            ("concept", &self.concept),
+            ("style", &self.style),
+        ] {
+            table.insert(k.into(), toml::Value::String(v.trim().into()));
+        }
+        Ok(toml::to_string_pretty(&table)?)
+    }
+}
+async fn create_book(
+    State(state): State<AppState>,
+    Json(b): Json<Brief>,
+) -> Result<impl IntoResponse, ApiRejection> {
+    let config = b.config(toml::Table::new())?;
+    let dir = library_dir(&state.root)?;
+    fs::create_dir_all(&dir).context("Cannot create library")?;
+    let staged = tempfile::Builder::new()
+        .prefix(".new-")
+        .tempdir_in(&dir)
+        .context("Cannot create book")?;
+    let id = format!(
+        "book-{}",
+        staged
+            .path()
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .trim_start_matches(".new-")
+    );
+    project::init(
+        staged.path(),
+        project::Book {
+            author: b.author,
+            concept: b.concept,
+            style: b.style,
+        },
+    )?;
+    project::replace(&staged.path().join("canon.toml"), &config)?;
+    fs::rename(staged.path(), dir.join(&id)).context("Cannot store book")?;
+    Ok(Json(serde_json::json!({"id":id})))
+}
+async fn brief(
+    axum::Extension(state): axum::Extension<AppState>,
+    Json(b): Json<Brief>,
+) -> Result<Json<bool>, ApiRejection> {
+    let path = state.root.join("canon.toml");
+    let table = fs::read_to_string(&path)
+        .context("Cannot read brief")?
+        .parse::<toml::Table>()
+        .context("Invalid brief")?;
+    project::replace(&path, &b.config(table)?)?;
+    Ok(Json(true))
+}
+#[derive(Deserialize)]
+struct Chapter {
+    title: String,
+}
+async fn new_chapter(
+    axum::Extension(state): axum::Extension<AppState>,
+    Json(ch): Json<Chapter>,
+) -> Result<impl IntoResponse, ApiRejection> {
+    let sources = project::sources(&state.root, true)?;
+    let n = project::chapters(&sources).count() + 1;
+    let path = project::chapter(n);
+    let title = if ch.title.trim().is_empty() {
+        format!("Chapter {n}")
+    } else {
+        ch.title.trim().to_owned()
+    };
+    project::save(&state.root.join(&path), &format!("# {title}\n\n"))?;
+    Ok(Json(
+        serde_json::json!({"path":path.to_string_lossy().replace(std::path::MAIN_SEPARATOR,"/")}),
+    ))
+}
+async fn export(
+    axum::Extension(state): axum::Extension<AppState>,
+) -> Result<Json<String>, ApiRejection> {
+    let sources = project::sources(&state.root, true)?;
+    Ok(Json(
+        project::chapters(&sources)
+            .map(|f| f.text.trim())
+            .collect::<Vec<_>>()
+            .join("\n\n"),
+    ))
+}
+
+async fn project_info(
+    axum::Extension(state): axum::Extension<AppState>,
+) -> Result<impl IntoResponse, ApiRejection> {
     let book = project::book(&state.root).map_err(ApiRejection::from)?;
     let sources = project::sources(&state.root, true).map_err(ApiRejection::from)?;
     Ok(Json(serde_json::json!({
         "book": book,
+        "title": title(&state.root)?,
+        "words":project::chapters(&sources).map(|f|f.text.split_whitespace().count()).sum::<usize>(),
         "stats": project::stats(&sources)
     })))
 }
 
-async fn files(State(state): State<AppState>) -> Result<impl IntoResponse, ApiRejection> {
+async fn files(
+    axum::Extension(state): axum::Extension<AppState>,
+) -> Result<impl IntoResponse, ApiRejection> {
     let sources = project::sources(&state.root, true).map_err(ApiRejection::from)?;
     let mut entries = sources
         .into_iter()
         .map(|source| {
             serde_json::json!({
                 "path": source.path,
-                "chars": source.text.chars().count()
+                "chars": source.text.chars().count(),
+                "heading":source.text.lines().next().and_then(|l|l.strip_prefix("# ")).unwrap_or("")
             })
         })
         .collect::<Vec<_>>();
@@ -208,7 +386,7 @@ async fn files(State(state): State<AppState>) -> Result<impl IntoResponse, ApiRe
 }
 
 async fn file(
-    State(state): State<AppState>,
+    axum::Extension(state): axum::Extension<AppState>,
     Query(query): Query<FileQuery>,
 ) -> Result<impl IntoResponse, ApiRejection> {
     let path = safe_path(&state.root, &query.path).map_err(ApiRejection::from)?;
@@ -221,7 +399,7 @@ async fn file(
 }
 
 async fn save(
-    State(state): State<AppState>,
+    axum::Extension(state): axum::Extension<AppState>,
     Json(request): Json<SaveRequest>,
 ) -> Result<impl IntoResponse, ApiRejection> {
     let path = safe_path(&state.root, &request.path).map_err(ApiRejection::from)?;
@@ -235,7 +413,7 @@ async fn save(
 }
 
 async fn write(
-    State(state): State<AppState>,
+    axum::Extension(state): axum::Extension<AppState>,
     Json(request): Json<WriteRequest>,
 ) -> Result<impl IntoResponse, ApiRejection> {
     if !(1..=12).contains(&request.chapters) {
@@ -267,7 +445,9 @@ async fn write(
     Ok(Json(serde_json::json!({ "ok": true, "logs": logs })))
 }
 
-async fn audit(State(state): State<AppState>) -> Result<impl IntoResponse, ApiRejection> {
+async fn audit(
+    axum::Extension(state): axum::Extension<AppState>,
+) -> Result<impl IntoResponse, ApiRejection> {
     let (sender, mut receiver) = mpsc::unbounded_channel();
     let root = (*state.root).clone();
     let worker = tokio::spawn(async move { engine::execute(root, Job::Audit, sender).await });
