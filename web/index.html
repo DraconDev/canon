@@ -1,5 +1,160 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Canon · Writer</title><style>
-:root{color-scheme:dark;--bg:#0c0d0f;--panel:#141619;--line:#292d33;--muted:#8f98a3;--text:#edf1f5;--cyan:#6ee7f2;--gold:#f4c76b}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui}button,textarea{font:inherit;color:inherit}button{cursor:pointer;border:1px solid var(--line);background:#1b2025;border-radius:7px;padding:8px 12px}button:hover{border-color:var(--cyan)}.shell{height:100vh;display:grid;grid-template-columns:240px minmax(400px,1fr) 310px;grid-template-rows:64px 1fr}.top{grid-column:1/-1;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 22px}.brand{font-size:20px;font-weight:700;letter-spacing:.04em}.brand b{color:var(--cyan)}.status{color:var(--muted);font-size:12px}.side,.inspector{background:var(--panel);padding:18px;border-right:1px solid var(--line);overflow:auto}.inspector{border-left:1px solid var(--line);border-right:0}.section{color:var(--muted);text-transform:uppercase;font-size:10px;letter-spacing:.14em;margin:5px 0 12px}.files{display:grid;gap:3px}.file{border:0;text-align:left;background:transparent;color:#c8d0d9;width:100%;padding:8px;border-radius:5px}.file:hover,.file.active{background:#222a30;color:var(--cyan)}.file small{float:right;color:#66717d}.main{display:flex;flex-direction:column;min-width:0}.bar{height:48px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 18px}.path{color:var(--muted);flex:1}.editor{flex:1;width:100%;resize:none;border:0;outline:0;background:var(--bg);padding:38px max(8%,40px);font:16px/1.8 Georgia,serif;color:#e5e8ec}.hint{color:var(--muted);font-size:12px;padding:10px 18px;border-top:1px solid var(--line)}.card{border:1px solid var(--line);border-radius:9px;padding:14px;margin:0 0 14px;background:#181b1f}.card h3{margin:0 0 10px;font-size:12px;color:var(--cyan);text-transform:uppercase;letter-spacing:.1em}.task{width:100%;min-height:110px;resize:vertical;background:#0f1113;border:1px solid var(--line);border-radius:6px;padding:10px;outline:0}.full{width:100%;margin-top:8px}.gold{border-color:#755d2e;color:var(--gold)}pre{white-space:pre-wrap;color:var(--muted);font-size:11px;max-height:220px;overflow:auto}.stats{color:var(--muted);font-size:12px}.kbd{color:var(--gold)}
-</style></head><body><div class="shell"><header class="top"><div class="brand"><b>◈</b> CANON <span style="color:#6c747d;font-weight:400">/ writer workspace</span></div><div class="status" id="status">loading context…</div></header><aside class="side"><div class="section">Project files</div><div class="files" id="files"></div><div class="section" style="margin-top:24px">Workflow</div><p class="stats">The complete manuscript, bible, and documents stay available to the writer on every pass.</p></aside><main class="main"><div class="bar"><span class="path" id="path">Select a file</span><button onclick="saveFile()">Save</button><button onclick="audit()" class="gold">Audit</button></div><textarea class="editor" id="editor" spellcheck="false" placeholder="Choose a manuscript or source file"></textarea><div class="hint"><span class="kbd">Ctrl / ⌘ + S</span> save · edits are written to the project</div></main><aside class="inspector"><div class="card"><h3>Write next</h3><textarea class="task" id="task">Continue the story while preserving every established fact and paying off a detail from earlier chapters.</textarea><button class="full gold" onclick="writeNext()">Write with full context</button></div><div class="card"><h3>Project context</h3><div class="stats" id="book"></div></div><div class="card"><h3>Activity</h3><pre id="log">Ready.</pre></div></aside></div><script>
-let current='',files=[];const $=id=>document.getElementById(id);async function api(url,opt){let r=await fetch(url,opt),j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j}async function load(){try{let[p,f]=await Promise.all([api('/api/project'),api('/api/files')]);files=f;$('status').textContent=p.stats;$('book').innerHTML=`<b>${p.book.author}</b><br>${p.book.concept}<br><br>${p.book.style}`;renderFiles()}catch(e){$('status').textContent=e.message}}function renderFiles(){$('files').innerHTML=files.map(f=>`<button class="file ${f.path===current?'active':''}" onclick="openFile('${f.path}')">${f.path}<small>${f.chars}</small></button>`).join('')}async function openFile(path){let j=await api('/api/file?path='+encodeURIComponent(path));current=path;$('path').textContent=path;$('editor').value=j.text;renderFiles()}async function saveFile(){if(!current)return;try{await api('/api/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:current,text:$('editor').value})});$('log').textContent='Saved '+current;await load()}catch(e){$('log').textContent=e.message}}async function writeNext(){await action('/api/write',{task:$('task').value,chapters:1})}async function audit(){await action('/api/audit',{})}async function action(url,body){$('log').textContent='Working…';try{let j=await api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});$('log').textContent=j.logs.join('\n')||'Complete';await load()}catch(e){$('log').textContent=e.message}}document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();saveFile()}});load();
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Canon</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#29332f;--green:#23634e;--line:#dedfd6;--muted:#646e69;--paper:#fffefa}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+button,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:transparent;border:1px solid var(--line);padding:8px 14px;border-radius:7px;font-weight:500}
+button:hover{background:#edf2eb}
+button:disabled{opacity:.55;cursor:default}
+.primary{background:var(--green);color:white;border-color:transparent}
+.primary:hover{background:#194d3b}
+header,.bar,footer,.row{display:flex;align-items:center;gap:12px}
+header{height:65px;border-bottom:1px solid var(--line);padding:0 23px}
+strong{font: bold 27px Georgia,serif;letter-spacing:-1px}
+#title{border-left:1px solid var(--line);padding-left:18px;margin-left:5px}
+#stats,footer,#status{font-size:12px;color:var(--muted)}
+#stats{margin-left:auto}
+main{display:grid;grid-template-columns:235px minmax(0,1fr) 290px;height:calc(100vh - 65px)}
+nav,aside{overflow:auto;padding:22px 16px}
+nav{background:#f4f4ed;border-right:1px solid var(--line)}
+aside{border-left:1px solid var(--line);padding:22px;background:#fbfaf5}
+summary,h3{font:600 11px system-ui;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+summary{cursor:pointer}
+details{margin-bottom:22px}
+nav button{display:block;text-align:left;width:100%;border:0;font-size:14px;font-weight:400;padding:7px 11px;overflow-wrap:anywhere}
+nav button.active{background:#dce9df;color:#155740;font-weight:600}
+article{display:flex;flex-direction:column;min-height:0}
+.bar,footer{padding:13px 23px;border-bottom:1px solid var(--line)}
+.bar span{margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#editor{flex:1;width:100%;resize:none;outline:none;border:0;background:transparent;padding:45px max(8%,25px);font:20px/1.85 Georgia,serif}
+footer{border-top:1px solid var(--line);border-bottom:none;justify-content:space-between}
+h2{font:24px Georgia;margin:0 0 15px}
+#task{background:var(--paper);padding:12px;width:100%;min-height:124px;resize:vertical;border:1px solid #c8cec3;border-radius:8px}
+aside button{width:100%;margin-top:9px}
+section{margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}
+p{color:var(--muted);margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#log{color:var(--green);font-size:13px}
+#toggle{display:none}
+@media(max-width:950px){main{grid-template-columns:200px minmax(0,1fr)}aside{grid-column:1/-1;display:none}main.tools aside{display:block;grid-column:2;grid-row:1}main.tools article{display:none}#toggle{display:block}#stats{display:none}}
+@media(max-width:600px){main{grid-template-columns:124px minmax(0,1fr)}nav,.bar,footer,header{padding:9px;gap:5px}#editor{font-size:17px;padding:15px}#title{font-size:12px}nav button{font-size:12px;padding:5px}footer{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header>
+<svg width="30" height="32" viewBox="0 0 32 32" fill="none" stroke="#23634e" stroke-width="2"><path d="M3 5Q10 4 16 9Q22 4 29 5V25Q22 24 16 29Q10 24 3 25Z M16 9V29 M7 10L12 12 M7 15L12 17 M20 12L25 10 M20 17L25 15"/></svg>
+<strong>Canon</strong><span id="title">Workspace</span><span id="stats"></span>
+<button id="toggle">Tools</button>
+</header>
+<main>
+<nav id="files" aria-label="Project files"></nav>
+<article>
+<div class="bar"><span id="path">Opening project…</span><span id="status"></span><button id="save" disabled>Save</button></div>
+<textarea id="editor" aria-label="Manuscript editor" readonly placeholder="Select a file or write the first chapter."></textarea>
+<footer><span id="count"></span><span>Ctrl / ⌘ S to save</span></footer>
+</article>
+<aside>
+<h2>Writing desk</h2>
+<textarea id="task" aria-label="Writing direction" placeholder="What happens next? Give Savant a direction or leave this blank."></textarea>
+<button id="write" class="primary">Write next chapter</button>
+<button id="audit">Audit continuity</button>
+<section><h3>Activity</h3><p id="log" role="status">Ready</p></section>
+<section><h3>Project brief</h3><p id="concept"></p></section>
+<section><h3>Style</h3><p id="style"></p></section>
+</aside>
+</main>
+<script>
+const el=id=>document.getElementById(id),editor=el('editor'),main=document.querySelector('main');
+let files=[],current='',original='',opening=0,busy=false;
+function log(message){el('log').textContent=message}
+async function api(route,body){
+ const response=await fetch('/api/'+route,body?{method:'POST',headers:{'Content-Type':'application/json','X-Canon-Request':'1'},body:JSON.stringify(body)}:{});
+ if(!response.ok)throw Error((await response.json().catch(()=>({}))).error||'Request failed '+response.status);
+ return response.json()
+}
+function changed(){return editor.value!==original}
+function update(){
+ el('status').textContent=editor.readOnly?'Read only':changed()?'Unsaved':'Saved';
+ el('save').disabled=editor.readOnly||!changed();
+ el('count').textContent=(editor.value.match(/\S+/g)||[]).length+' words';
+}
+function render(){
+ el('files').replaceChildren();
+ for(const [prefix,label] of [['manuscript/','Manuscript'],['bible/','Bible'],['documents/','Documents'],['reports/','Reports'],['canon.toml','Project']]){
+  const group=files.filter(f=>f.path.startsWith(prefix));
+  if(!group.length)continue;
+  const box=document.createElement('details'),heading=document.createElement('summary');
+  heading.textContent=label+' · '+group.length;box.append(heading);box.open=true;
+  for(const f of group){
+   const button=document.createElement('button');
+   button.textContent=f.path.replace(/^manuscript\/0*(\d+)\.md$/,'Chapter $1').replace(/^[^/]+\//,'');
+   button.title=f.path;
+   button.classList.toggle('active',current===f.path);
+   button.onclick=()=>openFile(f.path).catch(e=>log(e.message));
+   box.append(button)
+  }
+  el('files').append(box)
+ }
+}
+async function openFile(path){
+ if(changed()&&!confirm('Discard unsaved edits?'))return;
+ const ticket=++opening,prior=editor.value;
+ const file=await api('file?path='+encodeURIComponent(path));
+ if(ticket!==opening||prior!==editor.value)return;
+ current=path;location.hash=encodeURIComponent(path);
+ editor.value=file.text;original=editor.value;
+ editor.readOnly=path==='canon.toml'||path.startsWith('reports/');
+ el('path').textContent=path;document.title='Canon · '+path;
+ main.classList.remove('tools');el('toggle').textContent='Tools';
+ update();render()
+}
+async function load(){
+ const [project,list]=await Promise.all([api('project'),api('files')]);
+ files=list;el('stats').textContent=project.stats;
+ el('title').textContent=project.book.concept.split('.')[0].slice(0,45);
+ el('concept').textContent=project.book.concept;el('style').textContent=project.book.style;
+ render();
+ if(!current){
+ const selected=files.find(f=>encodeURIComponent(f.path)===location.hash.slice(1))||files.find(f=>f.path.startsWith('manuscript/'))||files[0];
+ if(selected)await openFile(selected.path)
+ }
+}
+async function save(){
+ if(el('save').disabled)return;
+ const path=current,text=editor.value;
+ try{await api('save',{path,text});if(current===path){original=text;update()}log('Saved '+path);await load()}
+ catch(e){el('status').textContent='Save failed';log(e.message)}
+}
+async function run(job){
+ if(busy)return;
+ if(changed())return log('Save edits before continuing.');
+ busy=true;el('write').disabled=el('audit').disabled=true;
+ log(job==='audit'?'Checking continuity…':'Drafting and checking the chapter…');
+ const previous=new Set(files.map(f=>f.path));
+ try{
+ const result=await api(job,{task:el('task').value,chapters:1});
+ log(result.logs.join('\n'));await load();
+ const next=files.find(f=>!previous.has(f.path)&&f.path.startsWith(job==='write'?'manuscript/':'reports/'));
+ if(next&&!changed())await openFile(next.path)
+ }catch(e){log(e.message);await load().catch(()=>{})}
+ finally{busy=false;el('write').disabled=el('audit').disabled=false}
+}
+el('toggle').onclick=()=>{el('toggle').textContent=main.classList.toggle('tools')?'Editor':'Tools'};
+el('write').onclick=()=>run('write');el('audit').onclick=()=>run('audit');
+el('save').onclick=save;editor.oninput=update;
+addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey){
+ if(e.key==='s'){e.preventDefault();save()}
+ if(e.key==='r'){e.preventDefault();if(!changed()||confirm('Discard unsaved edits and refresh?'))location.reload()}
+ }
+});
+addEventListener('beforeunload',e=>{if(changed()){e.preventDefault();e.returnValue=''}});
+load().catch(e=>{log(e.message);el('path').textContent=e.message});
+</script>
+</body>
+</html>
