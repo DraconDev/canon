@@ -189,3 +189,28 @@ pub async fn execute(root: PathBuf, job: Job, log: Log) -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn literal_evidence_only() {
+        let files = [Source {
+            path: "a".into(),
+            text: "α\nprecise detail".into(),
+        }];
+        assert!(cite(&files, "a", "precise detail").unwrap().contains("a:2"));
+        for (p, q) in [("a", ""), ("a", "Precise detail"), ("b", "detail")] {
+            assert!(cite(&files, p, q).is_err())
+        }
+    }
+    #[test]
+    fn reject_unverified_conflict() {
+        let r:Review=serde_json::from_str(r#"{"evidence":[],"conflicts":[{"issue":"time","path":"a","quote":"day","other_path":"b","other_quote":"night"}]}"#).unwrap();
+        let files = [Source {
+            path: "a".into(),
+            text: "day".into(),
+        }];
+        assert!(r.report(&files).is_err());
+    }
+}
