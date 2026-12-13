@@ -84,17 +84,35 @@ async fn project_info(State(state): State<AppState>) -> Result<impl IntoResponse
 
 async fn files(State(state): State<AppState>) -> Result<impl IntoResponse, ApiRejection> {
     let sources = project::sources(&state.root, true).map_err(ApiRejection::from)?;
-    Ok(Json(
-        sources
-            .into_iter()
+    let mut entries = sources
+        .into_iter()
             .map(|source| {
                 serde_json::json!({
                     "path": source.path,
                     "chars": source.text.chars().count()
                 })
             })
-            .collect::<Vec<_>>(),
-    ))
+            .collect::<Vec<_>>();
+    if let Ok(report_dir) = std::fs::read_dir(state.root.join("reports")) {
+        for entry in report_dir.flatten() {
+            let path = entry.path();
+            if entry.file_type().map(|kind| kind.is_file()).unwrap_or(false)
+                && path.extension().is_some_and(|extension| {
+                    extension.eq_ignore_ascii_case("md") || extension.eq_ignore_ascii_case("txt")
+                })
+            {
+                if let Ok(text) = std::fs::read_to_string(&path) {
+                    entries.push(serde_json::json!({
+                        "path": format!("reports/{}", entry.file_name().to_string_lossy()),
+                        "chars": text.chars().count(),
+                        "readonly": true
+                    }));
+                }
+            }
+        }
+    }
+    entries.sort_by(|a, b| a["path"].as_str().cmp(&b["path"].as_str()));
+    Ok(Json(entries))
 }
 
 async fn file(
@@ -115,7 +133,7 @@ async fn save(
     Json(request): Json<SaveRequest>,
 ) -> Result<impl IntoResponse, ApiRejection> {
     let path = safe_path(&state.root, &request.path).map_err(ApiRejection::from)?;
-    if !path.exists() {
+    if !path.exists() || request.path == "canon.toml" || request.path.starts_with("reports/") {
         return Err(ApiRejection(anyhow::anyhow!(
             "Only existing manuscript, bible, and document files can be edited"
         )));
@@ -180,6 +198,9 @@ fn safe_path(root: &Path, relative: &str) -> Result<PathBuf> {
             .all(|component| matches!(component, std::path::Component::Normal(_))),
         "Invalid file path"
     );
+    if relative == "canon.toml" {
+        return Ok(root.join(relative_path));
+    }
     let first = relative_path
         .components()
         .next()
@@ -187,7 +208,7 @@ fn safe_path(root: &Path, relative: &str) -> Result<PathBuf> {
         .as_os_str()
         .to_string_lossy();
     ensure!(
-        matches!(first.as_ref(), "manuscript" | "bible" | "documents"),
+        matches!(first.as_ref(), "manuscript" | "bible" | "documents" | "reports"),
         "Only project text folders are available"
     );
     let path = root.join(relative_path);
