@@ -11,7 +11,7 @@ use std::path::PathBuf;
 #[derive(Parser)]
 #[command(
     version,
-    about = "Canon · full-context book and document writer. Launch without a command for the TUI."
+    about = "Canon · full-context book and document writer. Launch without a command for the web workspace."
 )]
 struct Cli {
     #[arg(long, short, global = true, default_value = ".")]

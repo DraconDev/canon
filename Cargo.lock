@@ -188,7 +188,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "toml",
- "tower-http",
 ]
 
 [[package]]
