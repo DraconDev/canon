@@ -1,21 +1,18 @@
 # Canon
 
-**The writer that goes the distance — holds the entire manuscript and bible in one context, and writes what cannot contradict it.**
+**A standalone Rust auto-writer that keeps the full manuscript in view and checks each new chapter against the originals.**
+
+Install with `cargo install --path . --locked` and launch with `canon`. Use `canon -p examples/book` to open the sample directly.
 
 Contest entry (SubQ Contextmaxxing, deadline 2026-12-15 11:59pm PT) — targeting **Best Document Intelligence** ($5,000: half cash / half credits), with Grand Prize ($20,000) spectacle eligibility.
 
 ## The idea in one line
 
-Load the whole book — every chapter draft, the world bible, character sheets, style notes — into a single Savant request, then write the next chapter with a consistency certificate: every factual claim traced to the exact place in the manuscript that backs it.
+Canon sends the full text of `canon.toml` and the visible Markdown and text files in `manuscript/`, `bible/` and `documents/` to Savant on each drafting and review pass. Keep numbered chapters in sequence starting at `0001.md`. Each accepted chapter becomes part of the next request. Run `write` again to continue. Existing outputs are protected.
 
-## Why big context is the mechanism, not a trick
+Savant flags possible contradictions. Canon checks each returned quotation against the named file, records its line number, and retries a conflicting draft once. Reviews can miss details or misinterpret a passage. The offline token estimate uses four characters per token. Live requests report provider usage. The 27 short scenes demonstrate the workflow at small scale.
 
-Novel coherence is the textbook whole-argument task: foreshadowing planted in chapter 1 pays off in chapter 28; a character's voice, injuries, debts, and timelines must not drift. Chunking and RAG pipelines can lose the details that contradict. Canon keeps the source material visible in one request, then verifies claims and conflicts against exact local quotations in its certificate.
-
-## What this repo is (and is not)
-
-- **Is:** an open, distilled sibling built for the contest — a standalone Rust CLI/TUI, full-context packer, writer, continuity checker, and sample projects.
-- **Is not:** the author's private book-writer program, which stays closed. This repo contains none of its code.
+Canon is independent of Pi and contains no private AI Auto Writer code.
 
 ## Demo script
 
@@ -55,7 +52,7 @@ cargo run -- --project examples/my-book context
 cargo run -- --project examples/my-book write --chapters 1 --task "Open with the first discovery"
 cargo run -- --project examples/my-book audit
 cargo run -- --project examples/my-book compile --output examples/my-book/book.md
-cargo run -- --project examples/my-book generate --sources examples/records --output examples/records/report.md
+cargo run -- generate --sources examples/records --output report.md
 cargo run
 ```
 
@@ -64,11 +61,12 @@ The last command opens the TUI. The CLI and TUI share the same engine. Canon sen
 Run the complete walkthrough with:
 
 ```bash
+cargo build --release --locked
 ./scripts/demo.sh
 RUN_MODEL=1 ./scripts/demo.sh
 ```
 
-The first command stays local. The second command uses Savant when `SUBQ_API_KEY` or `~/.config/subq/key` is available.
+After building, the default demo runs offline and displays saved outputs from `examples/results/`. The `RUN_MODEL=1` demo sends the sample files to Savant and discards temporary outputs afterwards. It works when `SUBQ_API_KEY` or `~/.config/subq/key` is available.
 
 Try the included demos without making a model request.
 
