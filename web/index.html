@@ -173,15 +173,196 @@ main.focus nav,main.focus aside{display:none}
 <button class="primary" id="submit"></button>
 </form></dialog>
 <script>
-const $=id=>document.getElementById(id),editor=$('editor'),main=document.querySelector('main');let bookId=new URLSearchParams(location.search).get('book')||'',files=[],current='',original='',busy=false,kind='chapters',amount=1;
-const icons={book:'<svg><path d="M2 3q4-1 7 2v9q-3-3-7-2zM9 5q3-3 7-2v9q-4-1-7 2z"/></svg>',folder:'<svg><path d="M2 4h5l2 2h5v7H2z"/></svg>',check:'<svg><path d="m2 7 2 2 4-5"/></svg>'};
-document.querySelectorAll('[data-icon]').forEach(e=>{let k=e.dataset.icon;if(k&&icons[k])e.insertAdjacentHTML('afterbegin',icons[k])});
-function log(s){$('log').textContent=s}async function api(route,body){let o=body?{method:'POST',headers:{'Content-Type':'application/json','X-Canon-Request':'1','X-Canon-Book':bookId},body:JSON.stringify(body)}:{headers:{'X-Canon-Book':bookId}};let r=await fetch('/api/'+route,o),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Request failed');return j}
-function changed(){return editor.value!==original}function update(){$('status').innerHTML=editor.readOnly?'Read only':changed()?'Unsaved':icons.check+' Saved';$('save').disabled=editor.readOnly||!changed();$('count').textContent=(editor.value.match(/\S/g)||[]).length+' words'}
-function render(){let area=$('files');area.replaceChildren();files.filter(f=>kind==='chapters'?f.path.startsWith('manuscript/'):!f.path.startsWith('manuscript/')).forEach(f=>{let b=document.createElement('button');b.className=current===f.path?'active':'';b.innerHTML=(f.path.startsWith('manuscript/')?icons.book:icons.folder)+'<span class="cut">'+f.path.replace(/^manuscript\/0*(\d+)\.md$/,'Chapter $1').replace(/^[^/]+\//,'')+'</span>';b.onclick=()=>openFile(f.path).catch(e=>log(e.message));area.append(b)});$('bookName').textContent=$('title').textContent;$('totals').textContent=files.filter(f=>f.path.startsWith('manuscript/')).length+' chapters'}
-async function openFile(path){if(changed()&&!confirm('Discard unsaved edits?'))return;let f=await api('file?path='+encodeURIComponent(path));current=path;location.hash=encodeURIComponent(path);editor.value=f.text;original=f.text;editor.readOnly=path==='canon.toml'||path.startsWith('reports/');update();render()}
-async function load(){let p=await api('project'),list=await api('files');files=list;$('title').textContent=p.title;$('author').textContent='by '+p.book.author;$('concept').textContent=p.book.concept;$('style').textContent=p.book.style;$('tokens').textContent=p.stats;render();if(!current){let f=files.find(x=>encodeURIComponent(x.path)===location.hash.slice(1))||files.find(x=>x.path.startsWith('manuscript/'))||files[0];if(f)await openFile(f.path)}}
-async function save(){if($('save').disabled)return;try{await api('save',{path:current,text:editor.value});original=editor.value;log('Saved '+current);update();await load()}catch(e){log(e.message)}}
-async function run(job){if(busy)return;if(changed())return log('Save edits before continuing.');busy=true;$('write').disabled=$('audit').disabled=true;log(job==='audit'?'Checking continuity…':'Drafting chapters…');try{let r=await api(job,{task:$('task').value,chapters:amount});log(r.logs.join('\n'));await load()}catch(e){log(e.message)}finally{busy=false;$('write').disabled=$('audit').disabled=false}}
-$('theme').onclick=()=>{let t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.setItem('canon-theme',t)};$('chapters').onclick=()=>{kind='chapters';$('chapters').classList.add('active');$('sources').classList.remove('active');render()};$('sources').onclick=()=>{kind='sources';$('sources').classList.add('active');$('chapters').classList.remove('active');render()};$('write').onclick=()=>run('write');$('audit').onclick=()=>run('audit');$('save').onclick=save;$('less').onclick=()=>{amount=Math.max(1,amount-1);$('amount').textContent=amount};$('more').onclick=()=>{amount=Math.min(12,amount+1);$('amount').textContent=amount};$('add').onclick=async()=>{let t=prompt('Chapter title','');if(t!==null){try{let r=await api('chapter',{title:t});await load();await openFile(r.path)}catch(e){log(e.message)}}};$('export').onclick=async()=>{try{let text=await api('export'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/markdown'}));a.download=$('title').textContent.replace(/\W+/g,'-').toLowerCase()+'.md';a.click()}catch(e){log(e.message)}};$('focus').onclick=()=>{main.classList.toggle('focus');$('focus').textContent=main.classList.contains('focus')?'Exit focus':'Focus mode'};$('menu').onclick=()=>main.classList.toggle('menu');$('tools').onclick=()=>main.classList.toggle('tools');$('close').onclick=()=>$('dialog').close();$('newBook').onclick=()=>{$('dialog').showModal()};$('form').onsubmit=async e=>{e.preventDefault();let d=new FormData(e.target);try{let r=await api('books',{title:d.get('name'),author:d.get('author'),concept:d.get('concept'),style:d.get('style')});location.href=location.pathname+'?book='+r.id}catch(e){$('err').textContent=e.message}};editor.oninput=update;addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();save()}});load().catch(e=>log(e.message));
-</script>
+const $=id=>document.getElementById(id), editor=$('editor'), heading=$('heading'), main=document.querySelector('main');
+const bookId=new URLSearchParams(location.search).get('book')||'';
+const paths={
+ menu:'M3 5h18M3 12h18M3 19h18',plus:'M5 12h14M12 5v14',down:'m6 9 6 6 6-6',
+ sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
+ moon:'M21 14A9 9 0 0 1 10 3a9.5 9.5 0 1 0 11 11z',
+ download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+ spark:'M10 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2v6m-3-3h6',
+ pen:'m3 21 3-8 10-10 5 5-10 10-8 3ZM14 5l5 5M6 13l5 5',
+ edit:'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4',
+ checklist:'M4 4h16v16H4zM8 12l3 3 5-6',
+ notebook:'M5 3h14v18H5zM3 8h4M3 16h4M10 8h5m-5 4h5',
+ book:'M2 5q5-2 10 1 5-3 10-1v14q-5-2-10 1-5-3-10-1zM12 6v14',
+ folder:'M3 5h7l2 2h9v12H3zM3 10h18',
+ file:'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h5',
+ list:'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1',
+ quote:'M4 6h6v7l-4 5M4 6v7h6M14 6h6v7l-4 5M14 6v7h6',
+ expand:'M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6',
+ close:'M5 5l14 14M5 19 19 5',check:'m4 13 5 5L20 6'
+};
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>';
+document.querySelectorAll('[data-icon]').forEach(n=>n.insertAdjacentHTML('afterbegin',icon(n.dataset.icon)));
+for(const b of document.querySelectorAll('[aria-label]'))b.title=b.getAttribute('aria-label');
+function theme(){
+ const dark=document.documentElement.dataset.theme==='dark';
+ $('theme').innerHTML=icon(dark?'sun':'moon');
+ $('theme').title='Switch to '+(dark?'light':'dark')+' mode';
+ $('theme').setAttribute('aria-label',$('theme').title)
+}
+theme();
+$('theme').onclick=()=>{
+ const t=document.documentElement.dataset.theme==='dark'?'light':'dark';
+ document.documentElement.dataset.theme=t;localStorage.setItem('canon-theme',t);theme()
+};
+let files=[],project,current='',original='',prefix='',initialTitle='',kind='chapters',amount=1,busy=false,saving=false,ticket=0;
+const isChapter=f=>f.path.startsWith('manuscript/');
+const chapters=()=>files.filter(isChapter);
+const words=text=>(text.match(/\S+/g)||[]).length;
+function log(s){$('log').textContent=s}
+function error(e){log(e.message);if(!main.classList.contains('tools')&&innerWidth<=1040)alert(e.message)}
+async function api(route,body){
+ const headers={'X-Canon-Book':bookId},options={headers};
+ if(body){headers['X-Canon-Request']='1';headers['Content-Type']='application/json';options.method='POST';options.body=JSON.stringify(body)}
+ const r=await fetch('/api/'+route,options),data=await r.json().catch(()=>({}));
+ if(!r.ok)throw Error(data.error||'Request failed '+r.status);
+ return data
+}
+function text(){
+ return (heading.hidden?'':(heading.value===initialTitle?prefix:'# '+heading.value+'\n\n'))+editor.value
+}
+const changed=()=>text()!==original;
+const clean=()=>!changed()||confirm('Discard unsaved changes?');
+function update(){
+ $('status').innerHTML=!current?'':editor.readOnly?'Read only':saving?'Saving…':changed()?'Unsaved':icon('check')+' Saved';
+ $('save').disabled=editor.readOnly||!changed()||saving;
+ $('count').textContent=words(editor.value)+' words';
+ $('position').textContent=current.startsWith('manuscript/')?'Chapter '+(chapters().findIndex(f=>f.path===current)+1)+' of '+chapters().length:current;
+ document.querySelectorAll('[data-wrap],[data-prefix]').forEach(b=>b.disabled=editor.readOnly);
+ $('export').disabled=!chapters().length;
+}
+function render(){
+ const area=$('files');area.replaceChildren();
+ for(const tab of ['chapters','sources'])$(tab).classList.toggle('active',tab===kind);
+ for(const f of files.filter(f=>isChapter(f)===(kind==='chapters'))){
+  const b=document.createElement('button'),span=document.createElement('span');
+  b.classList.toggle('active',current===f.path);
+  const name=f.path.replace(/^manuscript\/0*(\d+)\.md$/,'Chapter $1');
+  span.textContent=isChapter(f)&&f.heading&&!/^\d+$/.test(f.heading)?f.heading:name;
+  span.className='cut';b.title=f.path;b.innerHTML=icon(isChapter(f)?'file':'folder');b.append(span);
+  b.onclick=()=>openFile(f.path).catch(error);area.append(b)
+ }
+ if(!area.children.length)area.textContent='No chapters yet.';
+ $('totals').textContent=chapters().length+' chapters · '+project.words.toLocaleString()+' words';
+}
+async function openFile(path){
+ if(!clean())return;
+ const id=++ticket,prior=text(),file=await api('file?path='+encodeURIComponent(path));
+ if(ticket!==id||prior!==text())return;
+ current=path;history.replaceState(null,'','#'+encodeURIComponent(path));
+ kind=path.startsWith('manuscript/')?'chapters':'sources';
+ const raw=file.text.replace(/\r\n?/g,'\n'),match=kind==='chapters'&&raw.match(/^# ([^\n]+)(?:\n\n?|\n?$)/);
+ prefix=match?match[0]:'';
+ heading.hidden=!match;
+ heading.value=initialTitle=match?(/^\d+$/.test(match[1])?'Chapter '+match[1]:match[1]):'';
+ editor.value=raw.slice(prefix.length);original=text();
+ editor.readOnly=path==='canon.toml'||path.startsWith('reports/');
+ editor.scrollTop=0;document.title=project.title+' · Canon';
+ main.classList.remove('tools','menu');update();render();
+ $('files').querySelector('.active')?.scrollIntoView({block:'nearest'})
+}
+async function load(){
+ [project,files]=await Promise.all([api('project'),api('files')]);
+ $('title').textContent=$('bookName').textContent=project.title;
+ $('author').textContent=project.book.author||'Anonymous';
+ $('concept').textContent=project.book.concept;$('style').textContent=project.book.style||'No style specified';
+ $('tokens').textContent=project.stats.split(' · ').pop().replace(' source tokens (estimate)',' tokens');
+ document.title=project.title+' · Canon';render();update();
+ if(!current){
+ const f=files.find(x=>encodeURIComponent(x.path)===location.hash.slice(1))||chapters()[0];
+ if(f)await openFile(f.path);
+ else{editor.placeholder='Add your first chapter or draft it with Savant.';editor.readOnly=true;update()}
+ }
+}
+async function save(){
+ if($('save').disabled)return;
+ const path=current,body=text();saving=true;update();
+ try{await api('save',{path,text:body});if(current===path)original=body;await load()}
+ catch(e){error(e)}finally{saving=false;update()}
+}
+async function run(job){
+ if(busy)return;
+ if(changed())return error(Error('Save your edits before continuing.'));
+ busy=true;$('write').disabled=$('audit').disabled=$('add').disabled=true;
+ log(job==='audit'?'Checking continuity…':'Drafting and reviewing…');
+ const old=new Set(files.map(f=>f.path));
+ try{
+ const result=await api(job,{task:$('task').value,chapters:amount});log(result.logs.join('\n'));await load();
+ const next=files.find(f=>!old.has(f.path)&&f.path.startsWith(job==='write'?'manuscript/':'reports/'));
+ if(next&&!changed())await openFile(next.path)
+ }catch(e){error(e);await load().catch(error)}
+ finally{busy=false;$('write').disabled=$('audit').disabled=$('add').disabled=false}
+}
+function step(n){
+ amount=Math.max(1,Math.min(12,n));$('amount').textContent=amount;
+ $('less').disabled=amount===1;$('more').disabled=amount===12;
+ $('write').innerHTML=icon('pen')+(amount===1?'Draft next chapter':'Draft '+amount+' chapters')
+}
+step(1);
+$('less').onclick=()=>step(amount-1);$('more').onclick=()=>step(amount+1);
+$('write').onclick=()=>run('write');$('audit').onclick=()=>run('audit');
+for(const tab of ['chapters','sources'])$(tab).onclick=()=>{kind=tab;render()};
+const form=$('form'),dialog=$('dialog');
+let mode;
+function modal(m){
+ mode=m;form.reset();$('library').replaceChildren();$('err').textContent='';
+ $('modalTitle').textContent={new:'Create a book',edit:'Edit book brief',chapter:'New chapter',switch:'Your books'}[m];
+ $('submit').textContent={new:'Create book',edit:'Save brief',chapter:'Add chapter',switch:'New book'}[m];
+ $('meta').hidden=m==='chapter'||m==='switch';$('nameField').hidden=m==='switch';
+ form.elements.name.required=form.elements.concept.required=!$('meta').hidden;
+ form.elements.name.placeholder=m==='chapter'?'Chapter '+(chapters().length+1):'Book title';
+ if(m==='edit'){
+ form.elements.name.value=project.title;
+ for(const key of ['author','concept','style'])form.elements[key].value=project.book[key]
+ }
+ if(!dialog.open)dialog.showModal();
+ if(m!=='switch')form.elements.name.focus()
+}
+$('switch').onclick=async()=>{
+ modal('switch');
+ try{for(const b of await api('books')){
+ if(mode!=='switch')return;
+ const item=document.createElement('button');item.type='button';item.textContent=b.title;
+ if(b.id===bookId)item.insertAdjacentHTML('afterbegin',icon('check'));
+ item.onclick=()=>{if(b.id===bookId)dialog.close();else location.href=b.id?'/?book='+encodeURIComponent(b.id):'/'};
+ $('library').append(item)
+ }}catch(e){$('err').textContent=e.message}
+};
+$('close').onclick=()=>dialog.close();
+$('newBook').onclick=()=>modal('new');$('edit').onclick=()=>modal('edit');
+$('add').onclick=()=>changed()?error(Error('Save your edits first.')):modal('chapter');
+form.onsubmit=async e=>{
+ e.preventDefault();
+ if(mode==='switch')return modal('new');
+ const data=Object.fromEntries(new FormData(form));data.title=data.name;
+ $('submit').disabled=true;
+ try{
+ if(mode==='new'){const b=await api('books',data);location.href='/?book='+b.id;return}
+ if(mode==='chapter'){const f=await api('chapter',data);await load();await openFile(f.path);editor.focus()}
+ if(mode==='edit'){await api('brief',data);await load();if(current==='canon.toml')await openFile(current)}
+ dialog.close()
+ }catch(e){$('err').textContent=e.message}finally{$('submit').disabled=false}
+};
+$('export').onclick=async()=>{
+ if(changed())return error(Error('Save your edits before exporting.'));
+ try{const data=await api('export'),a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([data],{type:'text/markdown'}));a.download=project.title+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ }catch(e){error(e)}
+};
+$('focus').onclick=()=>{$('focus').innerHTML=icon('expand')+(main.classList.toggle('focus')?'Exit focus':'Focus mode')};
+$('menu').onclick=()=>{main.classList.remove('tools');main.classList.toggle('menu')};
+$('tools').onclick=()=>{main.classList.remove('menu');main.classList.toggle('tools')};
+document.querySelectorAll('[data-wrap],[data-prefix]').forEach(b=>b.onclick=()=>{
+ if(editor.readOnly)return;
+ const a=editor.selectionStart,z=editor.selectionEnd,w=b.dataset.wrap,p=b.dataset.prefix;
+ if(w){const selection=editor.value.slice(a,z)||'text';editor.setRangeText(w+selection+w,a,z);editor.setSelectionRange(a+w.length,a+w.length+selection.length)}
+ else{const start=editor.value.slice(0,a).lastIndexOf('\n')+1;editor.setRangeText(p,start,start,'end')}
+ editor.focus();update()
+});
+$('save').onclick=save;editor.oninput=heading.oninput=update;
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();save()}});
+addEventListener('beforeunload',e=>{if(changed()){e.preventDefault();e.returnValue=''}});
+load().catch(error);
+</script></body></html>
