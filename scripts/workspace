@@ -9,14 +9,6 @@ bin="${CARGO_HOME:-$HOME/.cargo}/bin/canon"
 url=http://127.0.0.1:43127
 case "${1:-open}" in
   install)
-    if [[ -d /nix/store ]] && ! pkg-config --exists harfbuzz; then
-      for dir in /nix/store/*-harfbuzz-*-dev/lib/pkgconfig; do
-        if [[ -f "$dir/harfbuzz.pc" ]]; then
-          export PKG_CONFIG_PATH="${PKG_CONFIG_PATH:-}:$dir"
-          break
-        fi
-      done
-    fi
     cargo install --locked --path .
     mkdir -p "$(dirname "$unit")" "$(dirname "$entry")" "$(dirname "$project")"
     if [[ ! -e "$project" ]]; then
@@ -57,4 +49,4 @@ DESKTOP
 esac
 curl --noproxy '*' --retry 8 --retry-delay 1 --retry-connrefused --fail --silent --show-error "$url/api/project" >/dev/null
 echo "Canon is available at $url"
-if [[ ${1:-open} == open ]]; then exec "$bin"; fi
+if [[ ${1:-open} == open ]]; then exec xdg-open "$url"; fi

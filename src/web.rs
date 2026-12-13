@@ -73,7 +73,7 @@ pub async fn launch(root: PathBuf) -> Result<()> {
             && res.status().is_success()
             && res.headers().contains_key("x-canon-workspace")
         {
-            return window(url);
+            return open_browser(url);
         }
         anyhow::bail!(
             "Start the local workspace with ./scripts/workspace or specify a project with canon -p PATH"
@@ -84,42 +84,32 @@ pub async fn launch(root: PathBuf) -> Result<()> {
     let address = listener.local_addr()?;
     let server =
         tokio::spawn(async move { axum::serve(listener, router(root, address.to_string())).await });
-    let result = window(&format!("http://{address}"));
-    server.abort();
-    result
-}
-
-#[cfg(target_os = "linux")]
-fn window(url: &str) -> Result<()> {
-    use gtk::prelude::*;
-    use webkit2gtk::WebViewExt;
-    gtk::init().map_err(|e| {
-        anyhow::anyhow!("Desktop unavailable ({e}). Open {url} for a persistent workspace.")
-    })?;
-    let frame = gtk::Window::new(gtk::WindowType::Toplevel);
-    frame.set_title("Canon");
-    frame.set_default_size(1250, 810);
-    let view = webkit2gtk::WebView::new();
-    let weak = frame.downgrade();
-    view.connect_title_notify(move |view| {
-        if let Some(frame) = weak.upgrade()
-            && let Some(title) = view.title()
-        {
-            frame.set_title(&title);
-        }
-    });
-    frame.add(&view);
-    frame.connect_destroy(|_| gtk::main_quit());
-    view.load_uri(url);
-    frame.show_all();
-    gtk::main();
+    let url = format!("http://{address}");
+    if let Err(error) = open_browser(&url) {
+        eprintln!("{error}")
+    }
+    println!("Serving {url} until Ctrl+C");
+    server.await??;
     Ok(())
 }
 
-#[cfg(not(target_os = "linux"))]
-fn window(url: &str) -> Result<()> {
-    println!("Open {url} in your browser. Press Ctrl+C to quit.");
-    std::thread::park();
+fn open_browser(url: &str) -> Result<()> {
+    println!("Canon workspace: {url}");
+    #[cfg(target_os = "macos")]
+    let mut command = std::process::Command::new("open");
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut cmd = std::process::Command::new("rundll32");
+        cmd.arg("url.dll,FileProtocolHandler");
+        cmd
+    };
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let mut command = std::process::Command::new("xdg-open");
+    let status = command
+        .arg(url)
+        .status()
+        .context("Could not open your default browser")?;
+    ensure!(status.success(), "Open {url} in your browser");
     Ok(())
 }
 

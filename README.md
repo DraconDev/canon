@@ -44,19 +44,19 @@ The same engine serves any long-form text that must not contradict its record: m
 
 ## Running Canon
 
-The Linux desktop app embeds WebKitGTK in a Rust window. Install Rust, pkg-config, GTK 3 and WebKitGTK 4.1 development files. The persistent launcher also uses systemd user services and curl.
+Canon runs in your default browser. The Rust server supplies the editor and project API. The persistent Linux launcher uses systemd user services, curl and xdg-open.
 
 ```bash
 ./scripts/workspace install
 ./scripts/workspace
 ```
 
-The installer creates a writable copy of the example in `~/.local/share/canon/last-crossing` on first use. It starts a user service at [127.0.0.1:43127](http://127.0.0.1:43127) that stays up after the window closes and starts again at login. The desktop shortcut opens that workspace. The service is local to this computer and has no user accounts.
+The installer creates a writable copy of the example in `~/.local/share/canon/last-crossing` on first use. It starts a user service at [127.0.0.1:43127](http://127.0.0.1:43127) that stays up after the tab closes and starts again at login. The application menu shortcut opens that URL in your browser. The service is local to this computer and has no user accounts.
 
 - Edit `web/index.html` and press Ctrl+R after saving your manuscript. The service reads the page from this checkout on every refresh.
 - After Rust changes, rerun `./scripts/workspace install` to rebuild and restart. Existing books are preserved.
 - Run `./scripts/workspace stop` to disable the background service. The shortcut can start it again.
-- Use `canon -p PATH` for a separate window on any initialized book. Inside a book directory, `canon` opens that book. These windows run their own temporary server.
+- Use `canon -p PATH` for a browser tab on any initialized book. Inside a book directory, `canon` opens that book. These projects run their own server until you press Ctrl+C.
 - Use `canon -p PATH serve --port 3000` for a browser at `http://127.0.0.1:3000`.
 
 The editor saves manuscript, bible and document files. Reports and project configuration are read-only. Reading and editing work offline. Writing and auditing send the full project to Savant using `SUBQ_API_KEY` or `~/.config/subq/key`. The service uses its own environment.
