@@ -44,7 +44,7 @@ The same engine serves any long-form text that must not contradict its record: m
 
 ## Running Canon
 
-Canon is a standalone Rust application. The browser workspace is the primary interface for reading and editing text. It does not require Pi. Pi's local SubQ configuration is used as a convenience when `~/.config/subq/key` exists. You can also set `SUBQ_API_KEY` explicitly.
+Canon is a standalone Rust application. The browser workspace is the primary interface for reading and editing text. Canon launches it in an app-style Chromium webview window. It does not require Pi. Pi's local SubQ configuration is used as a convenience when `~/.config/subq/key` exists. You can also set `SUBQ_API_KEY` explicitly.
 
 ```bash
 cargo run -- init examples/my-book --author "Your name" --concept "A lighthouse keeper finds a map in the fog"
@@ -83,8 +83,8 @@ Start Canon from an initialized project and open the printed local URL.
 ```bash
 cargo install --path . --locked
 canon --project examples/book
-# or choose a port explicitly
+# or serve the webview to a browser yourself
 canon --project examples/book serve --port 3000
 ```
 
-The workspace has a file navigator, manuscript editor, save action, full-context writing action, continuity audit, project context statistics, and activity log. It only exposes the project's `manuscript/`, `bible/`, and `documents/` folders to the browser. `canon tui` keeps the terminal interface available.
+The default launch opens a desktop webview window. The workspace has a file navigator, manuscript editor, save action, full-context writing action, continuity audit, project context statistics, and activity log. It only exposes the project's `manuscript/`, `bible/`, and `documents/` folders to the browser. The Rust process owns the local server and closes it when the webview exits.

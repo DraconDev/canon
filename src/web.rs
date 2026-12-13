@@ -64,7 +64,8 @@ pub async fn launch(root: PathBuf) -> Result<()> {
     let address = listener.local_addr()?;
     let server = tokio::spawn(async move { axum::serve(listener, router(root)).await });
     let url = format!("http://{address}");
-    let mut command = std::process::Command::new("chromium");
+    let browser = std::env::var("CANON_WEBVIEW_BIN").unwrap_or_else(|_| "chromium".to_owned());
+    let mut command = std::process::Command::new(browser);
     command
         .arg("--app=".to_owned() + &url)
         .arg("--new-window")
