@@ -1,160 +1,187 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Canon</title>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Canon · Book studio</title>
+<script>document.documentElement.dataset.theme=localStorage.getItem('canon-theme')||'dark'</script>
 <style>
 *{box-sizing:border-box}
-:root{--ink:#29332f;--green:#23634e;--line:#dedfd6;--muted:#646e69;--paper:#fffefa}
-body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
-button,textarea{font:inherit;color:inherit}
-button{cursor:pointer;background:transparent;border:1px solid var(--line);padding:8px 14px;border-radius:7px;font-weight:500}
-button:hover{background:#edf2eb}
-button:disabled{opacity:.55;cursor:default}
-.primary{background:var(--green);color:white;border-color:transparent}
-.primary:hover{background:#194d3b}
-header,.bar,footer,.row{display:flex;align-items:center;gap:12px}
-header{height:65px;border-bottom:1px solid var(--line);padding:0 23px}
-strong{font: bold 27px Georgia,serif;letter-spacing:-1px}
-#title{border-left:1px solid var(--line);padding-left:18px;margin-left:5px}
-#stats,footer,#status{font-size:12px;color:var(--muted)}
-#stats{margin-left:auto}
-main{display:grid;grid-template-columns:235px minmax(0,1fr) 290px;height:calc(100vh - 65px)}
-nav,aside{overflow:auto;padding:22px 16px}
-nav{background:#f4f4ed;border-right:1px solid var(--line)}
-aside{border-left:1px solid var(--line);padding:22px;background:#fbfaf5}
-summary,h3{font:600 11px system-ui;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
-summary{cursor:pointer}
-details{margin-bottom:22px}
-nav button{display:block;text-align:left;width:100%;border:0;font-size:14px;font-weight:400;padding:7px 11px;overflow-wrap:anywhere}
-nav button.active{background:#dce9df;color:#155740;font-weight:600}
-article{display:flex;flex-direction:column;min-height:0}
-.bar,footer{padding:13px 23px;border-bottom:1px solid var(--line)}
-.bar span{margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#editor{flex:1;width:100%;resize:none;outline:none;border:0;background:transparent;padding:45px max(8%,25px);font:20px/1.85 Georgia,serif}
-footer{border-top:1px solid var(--line);border-bottom:none;justify-content:space-between}
-h2{font:24px Georgia;margin:0 0 15px}
-#task{background:var(--paper);padding:12px;width:100%;min-height:124px;resize:vertical;border:1px solid #c8cec3;border-radius:8px}
-aside button{width:100%;margin-top:9px}
-section{margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}
-p{color:var(--muted);margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-#log{color:var(--green);font-size:13px}
-#toggle{display:none}
-@media(max-width:950px){main{grid-template-columns:200px minmax(0,1fr)}aside{grid-column:1/-1;display:none}main.tools aside{display:block;grid-column:2;grid-row:1}main.tools article{display:none}#toggle{display:block}#stats{display:none}}
-@media(max-width:600px){main{grid-template-columns:124px minmax(0,1fr)}nav,.bar,footer,header{padding:9px;gap:5px}#editor{font-size:17px;padding:15px}#title{font-size:12px}nav button{font-size:12px;padding:5px}footer{flex-wrap:wrap}}
-</style>
-</head>
+:root{color-scheme:dark;--bg:#111214;--side:#18191c;--field:#202125;--line:#2c2d31;--fg:#f2f1ee;--body:#d4d4d7;--muted:#9b9ca5;--accent:#ffa582;--fill:#ff9b73;--soft:#382923;--ok:#94ccad;--hover:#26272b}
+:root[data-theme=light]{color-scheme:light;--bg:#fffefa;--side:#f5f4ef;--field:#fffefa;--line:#dedcd5;--fg:#252424;--body:#353438;--muted:#67666c;--accent:#af461c;--soft:#ffe4d8;--ok:#267347;--hover:#e9e7e0}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 Inter,system-ui,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button,.flex,header,footer,.bar,.row,.tabs{display:flex;align-items:center;gap:10px}
+button{justify-content:center;border:1px solid transparent;background:none;border-radius:7px;padding:8px 12px;white-space:nowrap;font-size:13px;font-weight:550}
+button:hover{background:var(--hover);color:var(--fg)}
+button:disabled{cursor:default;opacity:.48}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent)}
+svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.icon{padding:7px;color:var(--muted);gap:0}
+.outline{border-color:var(--line)}
+.primary{background:var(--fill);color:#281912;font-weight:650}
+.primary:hover{background:#ffb18e;color:#281912}
+.push{margin-left:auto}
+header{height:65px;padding:0 22px;border-bottom:1px solid var(--line);gap:13px;background:var(--side)}
+header b{font:bold 26px Georgia,serif;letter-spacing:-1px}
+.logo{width:29px;height:30px;stroke:var(--fill);stroke-width:2.2}
+.sep{height:21px;border-left:1px solid var(--line);margin:0 7px}
+#switch{font-size:14px;min-width:0;padding:7px 5px}
+#title,.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#export{background:var(--field);border:1px solid var(--line)}
+main{height:calc(100dvh - 65px);display:grid;grid-template-columns:clamp(237px,19vw,300px) minmax(0,1fr) clamp(310px,24vw,380px)}
+nav,aside{background:var(--side);min-height:0;display:flex;flex-direction:column}
+nav{border-right:1px solid var(--line)}
+aside{border-left:1px solid var(--line);overflow:auto}
+.book{padding:23px 18px;gap:14px;border-bottom:1px solid var(--line)}
+#cover{width:56px;height:78px;box-shadow:0 4px 9px #0004;border-radius:2px 5px 5px 2px;stroke:none}
+small,footer,.muted,#status{font-size:12px;color:var(--muted)}
+.book strong{display:block;font-size:15px;margin-bottom:3px}
+.book div{min-width:0}
+#totals{margin-top:6px;display:block;font-size:11.5px}
+.tabs{gap:18px;padding:0 20px;border-bottom:1px solid var(--line)}
+.tabs button{padding:15px 0 13px;border-radius:0;border-width:0 0 2px;color:var(--muted);gap:7px}
+.tabs button.active{border-color:var(--accent);color:var(--fg)}
+.tabs svg{width:16px}
+#files{flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding:12px}
+#files button{width:100%;justify-content:flex-start;color:var(--muted);font-weight:450;gap:11px;padding:10px 12px;font-size:13.5px}
+#files svg{width:16px}
+#files button.active{color:var(--accent);background:var(--soft);font-weight:600}
+#files button:hover{color:var(--fg)}
+#files .active:after{content:'';margin-left:auto;background:var(--accent);border-radius:50%;width:6px;height:6px;flex:none}
+.navfoot{padding:15px;border-top:1px solid var(--line)}
+.navfoot button,aside .outline,aside .primary{width:100%;padding:10px}
+article{display:flex;flex-direction:column;min-height:0;min-width:0}
+.bar{height:53px;flex:none;border-bottom:1px solid var(--line);padding:0 17px;gap:2px}
+.bar .icon{width:32px;height:32px;font-size:16px}
+.bar .sep{margin:0 9px;height:17px}
+#status{display:flex;gap:6px;align-items:center;white-space:nowrap}
+#status svg{width:15px;color:var(--ok)}
+#save{font-size:12px;margin-left:8px;padding:5px 11px}
+.canvas{display:flex;flex-direction:column;min-height:0;flex:1;margin:0 auto;width:min(100%,900px);padding:clamp(36px,6vh,85px) clamp(30px,5vw,98px) 0}
+#heading{background:none;outline:none;border:none;padding:0 0 18px;font:600 36px/1.3 Georgia,serif;letter-spacing:-.8px;width:100%}
+#editor{flex:1;width:100%;resize:none;outline:none;background:transparent;color:var(--body);border:0;padding:0 0 30px;font:19px/1.9 Georgia,serif}
+footer{border-top:1px solid var(--line);height:44px;padding:0 20px;flex:none;gap:15px}
+footer button{font-size:12px;color:var(--muted);padding:5px}
+h2,h3,p{margin:0}
+h2{font-size:16px;letter-spacing:-.25px}
+h2 svg{color:var(--accent);width:20px;height:20px}
+h3{font-size:11px;text-transform:uppercase;letter-spacing:1.3px;font-weight:650;color:var(--muted);margin:12px}
+section{padding:22px;border-bottom:1px solid var(--line)}
+section label{display:block;margin:19px 0 8px;font-size:13px;color:var(--body);font-weight:500}
+input,select,textarea{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:11px;width:100%}
+input:focus,textarea:focus{outline:1px solid var(--accent)}
+textarea{resize:vertical}
+#task{height:114px;display:block;font-size:13.5px;line-height:1.65}
+::placeholder{color:var(--muted)}
+.row{justify-content:space-between}
+.stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:7px}
+.stepper button{padding:4px 10px;font-size:16px}
+.stepper output{font-size:13px;min-width:24px;text-align:center}
+#write{margin:18px 0 10px}
+#log{color:var(--accent);white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;margin-top:15px}
+#log:empty{display:none}
+p{font-size:13px;line-height:1.65;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+section p{margin-top:6px}
+#brief b{display:block;font-size:12px;color:var(--body);margin-top:14px;font-weight:600}
+.engine{margin-top:auto;display:flex;gap:10px;padding:17px 22px;color:var(--muted);align-items:center;font-size:12px}
+.dot{width:7px;height:7px;background:var(--ok);border-radius:50%}
+dialog{width:min(440px,92vw);background:var(--side);border:1px solid var(--line);border-radius:14px;padding:24px;color:var(--fg);box-shadow:0 22px 86px #0006}
+dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
+dialog h2{font-size:20px}
+dialog label{display:block;margin:14px 0;font-size:13px}
+dialog input,dialog textarea{margin-top:5px}
+dialog .primary{margin-top:19px;width:100%}
+#library button{justify-content:flex-start;width:100%;margin-top:9px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+#err{color:var(--accent)}
+[hidden],#menu,#tools{display:none!important}
+main.focus{grid-template-columns:1fr}
+main.focus nav,main.focus aside{display:none}
+@media(max-width:1040px){main{grid-template-columns:230px minmax(0,1fr)}#tools{display:flex!important}aside{display:none}main.tools aside{display:flex;position:fixed;right:0;top:65px;bottom:0;width:min(330px,100vw);box-shadow:-10px 0 22px #0004}}
+@media(max-width:760px){main{grid-template-columns:1fr}header{padding:0 10px;gap:6px}header b,header .sep,.wide,#focus{display:none!important}nav{display:none}main.menu nav{display:flex;position:fixed;left:0;top:65px;bottom:0;width:245px;z-index:3;box-shadow:10px 0 22px #0004}#menu{display:flex!important}.canvas{padding:28px 22px 0}#heading{font-size:29px}#editor{font-size:18px}.bar{padding:0 10px}.bar .sep{margin:0 3px}footer{padding:0 12px;gap:7px}#export{padding:7px}#status{font-size:11px}}
+</style></head>
 <body>
 <header>
-<svg width="30" height="32" viewBox="0 0 32 32" fill="none" stroke="#23634e" stroke-width="2"><path d="M3 5Q10 4 16 9Q22 4 29 5V25Q22 24 16 29Q10 24 3 25Z M16 9V29 M7 10L12 12 M7 15L12 17 M20 12L25 10 M20 17L25 15"/></svg>
-<strong>Canon</strong><span id="title">Workspace</span><span id="stats"></span>
-<button id="toggle">Tools</button>
+<button id="menu" class="icon" data-icon="menu" aria-label="Files"></button>
+<svg class="logo" viewBox="0 0 32 32"><path d="M3 7Q10 6 16 12Q22 6 29 7V24Q22 23 16 29Q10 23 3 24ZM16 12V29M8 3Q12 3 16 7Q20 3 24 3"/></svg>
+<b>Canon</b><i class="sep"></i>
+<button id="switch" title="Switch or create a book"><span id="title">Books</span><span data-icon="down"></span></button>
+<button id="newBook" class="icon outline" data-icon="plus" aria-label="New book"></button>
+<button id="theme" class="icon push"></button>
+<button id="export" data-icon="download"><span class="wide">Export book</span></button>
+<button id="tools" class="icon" data-icon="spark" aria-label="Writing tools"></button>
 </header>
 <main>
-<nav id="files" aria-label="Project files"></nav>
+<nav>
+<div class="flex book">
+<svg id="cover" viewBox="0 0 56 78" aria-hidden="true">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#483341"/><stop offset="1" stop-color="#ff9c65"/></linearGradient></defs>
+<path fill="url(#sky)" d="M0 0H56V78H0z"/><circle cx="34" cy="30" r="15" fill="#ffd095"/>
+<path fill="#70444a" d="M0 32L10 24L23 36L34 39L47 27L56 32V64H0Z"/>
+<path fill="#393744" d="M0 30L12 36L20 34L36 44L56 32V78H0Z"/>
+<path fill="#e59369" d="M0 45H56V78H0Z"/><path fill="#212935" d="M0 42L15 44L26 50H0ZM56 46L25 51H56ZM0 56L38 59L56 56V78H0Z"/>
+<path fill="#f5b076" d="M13 61H43L21 63ZM18 66H33L27 67Z"/>
+<path fill="#181c27" d="M29 51V33L39 48H30V51H40L36 54H24L21 51Z"/><path fill="#fff" opacity=".12" d="M3 0H5V78H3Z"/>
+</svg>
+<div><strong id="bookName" class="cut"></strong><small id="author"></small><small id="totals"></small></div>
+</div>
+<div class="tabs"><button id="chapters" data-icon="book">Chapters</button><button id="sources" data-icon="folder">Sources</button></div>
+<div id="files"></div><div class="navfoot"><button class="outline" id="add" data-icon="plus">New chapter</button></div>
+</nav>
 <article>
-<div class="bar"><span id="path">Opening project…</span><span id="status"></span><button id="save" disabled>Save</button></div>
-<textarea id="editor" aria-label="Manuscript editor" readonly placeholder="Select a file or write the first chapter."></textarea>
-<footer><span id="count"></span><span>Ctrl / ⌘ S to save</span></footer>
+<div class="bar">
+<button class="icon" data-wrap="**" title="Bold"><b>B</b></button><button class="icon" data-wrap="_" title="Italic"><i>I</i></button>
+<button class="icon" data-wrap="~~" title="Strikethrough"><s>S</s></button><i class="sep"></i>
+<button class="icon" data-prefix="## " title="Heading">H₂</button>
+<button class="icon" data-prefix="> " data-icon="quote" title="Quote"></button>
+<button class="icon" data-prefix="- " data-icon="list" title="List"></button>
+<span class="push" id="status"></span><button id="save" class="outline" disabled>Save</button>
+</div>
+<div class="canvas">
+<input id="heading" aria-label="Chapter heading" placeholder="Chapter title" hidden>
+<textarea id="editor" aria-label="Manuscript editor" readonly placeholder="Start writing…"></textarea>
+</div>
+<footer><span id="count"></span><span id="position"></span><button class="push" id="focus" data-icon="expand">Focus mode</button></footer>
 </article>
 <aside>
-<h2>Writing desk</h2>
-<textarea id="task" aria-label="Writing direction" placeholder="What happens next? Give Savant a direction or leave this blank."></textarea>
-<button id="write" class="primary">Write next chapter</button>
-<button id="audit">Audit continuity</button>
-<section><h3>Activity</h3><p id="log" role="status">Ready</p></section>
-<section><h3>Project brief</h3><p id="concept"></p></section>
-<section><h3>Style</h3><p id="style"></p></section>
+<section>
+<h2 class="flex" data-icon="spark">Writing studio</h2>
+<label for="task">Writing direction</label>
+<textarea id="task" placeholder="Describe the next scene, a turning point, or a thread to pick up…"></textarea>
+<div class="row" style="margin-top:16px"><span style="font-size:13px">Chapters to draft</span><div class="stepper"><button id="less" aria-label="Fewer chapters">−</button><output id="amount">1</output><button id="more" aria-label="More chapters">+</button></div></div>
+<button class="primary" id="write" data-icon="pen">Draft next chapter</button>
+<button class="outline" id="audit" data-icon="checklist">Check continuity</button>
+<div id="log" role="status"></div>
+</section>
+<section id="brief">
+<div class="row"><h2 class="flex" data-icon="notebook">Book brief</h2><button class="icon" id="edit" aria-label="Edit book brief" data-icon="edit"></button></div>
+<b>Premise</b><p id="concept"></p>
+<b>Writing style</b><p id="style"></p>
+</section>
+<div class="engine"><span class="dot"></span>Savant 1.4<span class="push" id="tokens"></span></div>
 </aside>
 </main>
+<dialog id="dialog"><form id="form">
+<div class="row"><h2 id="modalTitle"></h2><button type="button" class="icon" id="close" data-icon="close" aria-label="Close"></button></div>
+<div id="library"></div>
+<label id="nameField">Title<input name="name" maxlength="100"></label>
+<div id="meta">
+<label>Author<input name="author" maxlength="100"></label>
+<label>Premise<textarea name="concept" rows="4"></textarea></label>
+<label>Writing style<textarea name="style" rows="3"></textarea></label>
+</div>
+<p id="err"></p>
+<button class="primary" id="submit"></button>
+</form></dialog>
 <script>
-const el=id=>document.getElementById(id),editor=el('editor'),main=document.querySelector('main');
-let files=[],current='',original='',opening=0,busy=false;
-function log(message){el('log').textContent=message}
-async function api(route,body){
- const response=await fetch('/api/'+route,body?{method:'POST',headers:{'Content-Type':'application/json','X-Canon-Request':'1'},body:JSON.stringify(body)}:{});
- if(!response.ok)throw Error((await response.json().catch(()=>({}))).error||'Request failed '+response.status);
- return response.json()
-}
-function changed(){return editor.value!==original}
-function update(){
- el('status').textContent=editor.readOnly?'Read only':changed()?'Unsaved':'Saved';
- el('save').disabled=editor.readOnly||!changed();
- el('count').textContent=(editor.value.match(/\S+/g)||[]).length+' words';
-}
-function render(){
- el('files').replaceChildren();
- for(const [prefix,label] of [['manuscript/','Manuscript'],['bible/','Bible'],['documents/','Documents'],['reports/','Reports'],['canon.toml','Project']]){
-  const group=files.filter(f=>f.path.startsWith(prefix));
-  if(!group.length)continue;
-  const box=document.createElement('details'),heading=document.createElement('summary');
-  heading.textContent=label+' · '+group.length;box.append(heading);box.open=true;
-  for(const f of group){
-   const button=document.createElement('button');
-   button.textContent=f.path.replace(/^manuscript\/0*(\d+)\.md$/,'Chapter $1').replace(/^[^/]+\//,'');
-   button.title=f.path;
-   button.classList.toggle('active',current===f.path);
-   button.onclick=()=>openFile(f.path).catch(e=>log(e.message));
-   box.append(button)
-  }
-  el('files').append(box)
- }
-}
-async function openFile(path){
- if(changed()&&!confirm('Discard unsaved edits?'))return;
- const ticket=++opening,prior=editor.value;
- const file=await api('file?path='+encodeURIComponent(path));
- if(ticket!==opening||prior!==editor.value)return;
- current=path;location.hash=encodeURIComponent(path);
- editor.value=file.text;original=editor.value;
- editor.readOnly=path==='canon.toml'||path.startsWith('reports/');
- el('path').textContent=path;document.title='Canon · '+path;
- main.classList.remove('tools');el('toggle').textContent='Tools';
- update();render()
-}
-async function load(){
- const [project,list]=await Promise.all([api('project'),api('files')]);
- files=list;el('stats').textContent=project.stats;
- el('title').textContent=project.book.concept.split('.')[0].slice(0,45);
- el('concept').textContent=project.book.concept;el('style').textContent=project.book.style;
- render();
- if(!current){
- const selected=files.find(f=>encodeURIComponent(f.path)===location.hash.slice(1))||files.find(f=>f.path.startsWith('manuscript/'))||files[0];
- if(selected)await openFile(selected.path)
- }
-}
-async function save(){
- if(el('save').disabled)return;
- const path=current,text=editor.value;
- try{await api('save',{path,text});if(current===path){original=text;update()}log('Saved '+path);await load()}
- catch(e){el('status').textContent='Save failed';log(e.message)}
-}
-async function run(job){
- if(busy)return;
- if(changed())return log('Save edits before continuing.');
- busy=true;el('write').disabled=el('audit').disabled=true;
- log(job==='audit'?'Checking continuity…':'Drafting and checking the chapter…');
- const previous=new Set(files.map(f=>f.path));
- try{
- const result=await api(job,{task:el('task').value,chapters:1});
- log(result.logs.join('\n'));await load();
- const next=files.find(f=>!previous.has(f.path)&&f.path.startsWith(job==='write'?'manuscript/':'reports/'));
- if(next&&!changed())await openFile(next.path)
- }catch(e){log(e.message);await load().catch(()=>{})}
- finally{busy=false;el('write').disabled=el('audit').disabled=false}
-}
-el('toggle').onclick=()=>{el('toggle').textContent=main.classList.toggle('tools')?'Editor':'Tools'};
-el('write').onclick=()=>run('write');el('audit').onclick=()=>run('audit');
-el('save').onclick=save;editor.oninput=update;
-addEventListener('keydown',e=>{
- if(e.ctrlKey||e.metaKey){
- if(e.key==='s'){e.preventDefault();save()}
- if(e.key==='r'){e.preventDefault();if(!changed()||confirm('Discard unsaved edits and refresh?'))location.reload()}
- }
-});
-addEventListener('beforeunload',e=>{if(changed()){e.preventDefault();e.returnValue=''}});
-load().catch(e=>{log(e.message);el('path').textContent=e.message});
+const $=id=>document.getElementById(id),editor=$('editor'),main=document.querySelector('main');let files=[],current='',original='',busy=false,kind='chapters',amount=1;
+const icons={book:'<svg><path d="M2 3q4-1 7 2v9q-3-3-7-2zM9 5q3-3 7-2v9q-4-1-7 2z"/></svg>',folder:'<svg><path d="M2 4h5l2 2h5v7H2z"/></svg>',check:'<svg><path d="m2 7 2 2 4-5"/></svg>'};
+document.querySelectorAll('[data-icon]').forEach(e=>{let k=e.dataset.icon;if(k&&icons[k])e.insertAdjacentHTML('afterbegin',icons[k])});
+function log(s){$('log').textContent=s}async function api(route,body){let o=body?{method:'POST',headers:{'Content-Type':'application/json','X-Canon-Request':'1'},body:JSON.stringify(body)}:{};let r=await fetch('/api/'+route,o),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Request failed');return j}
+function changed(){return editor.value!==original}function update(){$('status').innerHTML=editor.readOnly?'Read only':changed()?'Unsaved':icons.check+' Saved';$('save').disabled=editor.readOnly||!changed();$('count').textContent=(editor.value.match(/\S/g)||[]).length+' words'}
+function render(){let area=$('files');area.replaceChildren();files.filter(f=>kind==='chapters'?f.path.startsWith('manuscript/'):!f.path.startsWith('manuscript/')).forEach(f=>{let b=document.createElement('button');b.className=current===f.path?'active':'';b.innerHTML=(f.path.startsWith('manuscript/')?icons.book:icons.folder)+'<span class="cut">'+f.path.replace(/^manuscript\/0*(\d+)\.md$/,'Chapter $1').replace(/^[^/]+\//,'')+'</span>';b.onclick=()=>openFile(f.path).catch(e=>log(e.message));area.append(b)});$('bookName').textContent=$('title').textContent;$('totals').textContent=files.filter(f=>f.path.startsWith('manuscript/')).length+' chapters'}
+async function openFile(path){if(changed()&&!confirm('Discard unsaved edits?'))return;let f=await api('file?path='+encodeURIComponent(path));current=path;location.hash=encodeURIComponent(path);editor.value=f.text;original=f.text;editor.readOnly=path==='canon.toml'||path.startsWith('reports/');update();render()}
+async function load(){let p=await api('project'),list=await api('files');files=list;$('title').textContent=p.title;$('author').textContent='by '+p.book.author;$('concept').textContent=p.book.concept;$('style').textContent=p.book.style;$('tokens').textContent=p.stats;render();if(!current){let f=files.find(x=>encodeURIComponent(x.path)===location.hash.slice(1))||files.find(x=>x.path.startsWith('manuscript/'))||files[0];if(f)await openFile(f.path)}}
+async function save(){if($('save').disabled)return;try{await api('save',{path:current,text:editor.value});original=editor.value;log('Saved '+current);update();await load()}catch(e){log(e.message)}}
+async function run(job){if(busy)return;if(changed())return log('Save edits before continuing.');busy=true;$('write').disabled=$('audit').disabled=true;log(job==='audit'?'Checking continuity…':'Drafting chapters…');try{let r=await api(job,{task:$('task').value,chapters:amount});log(r.logs.join('\n'));await load()}catch(e){log(e.message)}finally{busy=false;$('write').disabled=$('audit').disabled=false}}
+$('theme').onclick=()=>{let t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.setItem('canon-theme',t)};$('chapters').onclick=()=>{kind='chapters';$('chapters').classList.add('active');$('sources').classList.remove('active');render()};$('sources').onclick=()=>{kind='sources';$('sources').classList.add('active');$('chapters').classList.remove('active');render()};$('write').onclick=()=>run('write');$('audit').onclick=()=>run('audit');$('save').onclick=save;$('less').onclick=()=>{amount=Math.max(1,amount-1);$('amount').textContent=amount};$('more').onclick=()=>{amount=Math.min(12,amount+1);$('amount').textContent=amount};$('add').onclick=async()=>{let t=prompt('Chapter title','');if(t!==null){try{let r=await api('chapter',{title:t});await load();await openFile(r.path)}catch(e){log(e.message)}}};$('export').onclick=async()=>{try{let text=await api('export'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/markdown'}));a.download=$('title').textContent.replace(/\W+/g,'-').toLowerCase()+'.md';a.click()}catch(e){log(e.message)}};$('focus').onclick=()=>{main.classList.toggle('focus');$('focus').textContent=main.classList.contains('focus')?'Exit focus':'Focus mode'};$('menu').onclick=()=>main.classList.toggle('menu');$('tools').onclick=()=>main.classList.toggle('tools');$('close').onclick=()=>$('dialog').close();$('newBook').onclick=()=>{$('dialog').showModal()};$('form').onsubmit=async e=>{e.preventDefault();let d=new FormData(e.target);try{let r=await api('books',{title:d.get('name'),author:d.get('author'),concept:d.get('concept'),style:d.get('style')});location.href=location.pathname+'?book='+r.id}catch(e){$('err').textContent=e.message}};editor.oninput=update;addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();save()}});load().catch(e=>log(e.message));
 </script>
-</body>
-</html>
