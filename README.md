@@ -56,7 +56,7 @@ cargo run -- generate --sources examples/records --output report.md
 cargo run
 ```
 
-The last command starts the web workspace at `http://127.0.0.1:3000`. The TUI remains available with `canon tui`, and both interfaces share the same engine. Canon sends the complete project context to Savant, drafts the requested work, checks source quotations locally, and saves a draft with a continuity report. A failed citation is treated as a failed review rather than silently presented as evidence.
+The last command starts the web workspace at `http://127.0.0.1:3000`. The default binary launches an app-style Chromium webview and owns the local server until the window closes. `canon serve` keeps the server attached to your browser. Canon sends the complete project context to Savant, drafts the requested work, checks source quotations locally, and saves a draft with a continuity report. A failed citation is treated as a failed review rather than silently presented as evidence.
 
 Run the complete walkthrough with:
 
