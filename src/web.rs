@@ -10,11 +10,9 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use std::{
     path::{Path, PathBuf},
-    process::Stdio,
     sync::Arc,
 };
 use tokio::sync::mpsc;
-use tower_http::cors::CorsLayer;
 
 #[derive(Clone)]
 struct AppState {
@@ -49,41 +47,83 @@ fn one() -> usize {
 }
 
 pub async fn serve(root: PathBuf, host: String, port: u16) -> Result<()> {
-    project::book(&root)
-        .context("The web workspace needs a Canon project. Run canon init first")?;
+    project::book(&root)?;
     let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
     let address = listener.local_addr()?;
-    println!("Canon web workspace listening at http://{address}");
-    axum::serve(listener, router(root)).await?;
+    ensure!(
+        address.ip().is_loopback(),
+        "Canon only serves local connections"
+    );
+    println!("Canon workspace listening at http://{address}");
+    axum::serve(listener, router(root, address.to_string())).await?;
     Ok(())
 }
 
 pub async fn launch(root: PathBuf) -> Result<()> {
-    project::book(&root).context("The webview needs a Canon project. Run canon init first")?;
+    if root == Path::new(".") && !root.join("canon.toml").exists() {
+        let url = "http://127.0.0.1:43127";
+        if let Ok(res) = reqwest::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(std::time::Duration::from_secs(3))
+            .build()?
+            .get(format!("{url}/api/project"))
+            .send()
+            .await
+            && res.status().is_success()
+            && res.headers().contains_key("x-canon-workspace")
+        {
+            return window(url);
+        }
+        anyhow::bail!(
+            "Start the local workspace with ./scripts/workspace or specify a project with canon -p PATH"
+        );
+    }
+    project::book(&root).context("Choose an initialized Canon project")?;
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?;
     let address = listener.local_addr()?;
-    let server = tokio::spawn(async move { axum::serve(listener, router(root)).await });
-    let url = format!("http://{address}");
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    let browser = std::env::var("CANON_WEBVIEW_BIN").unwrap_or_else(|_| "chromium".to_owned());
-    let mut command = std::process::Command::new(browser);
-    command
-        .arg("--app=".to_owned() + &url)
-        .arg("--new-window")
-        .arg("--no-first-run")
-        .arg("--no-default-browser-check")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    let mut child = command.spawn().context("Canon needs Chromium to launch its webview window. Install Chromium or run canon serve for a browser URL.")?;
-    println!("Canon webview opened at {url}");
-    let status = tokio::task::spawn_blocking(move || child.wait()).await??;
+    let server =
+        tokio::spawn(async move { axum::serve(listener, router(root, address.to_string())).await });
+    let result = window(&format!("http://{address}"));
     server.abort();
-    anyhow::ensure!(status.success(), "The Canon webview closed with {status}");
+    result
+}
+
+#[cfg(target_os = "linux")]
+fn window(url: &str) -> Result<()> {
+    use gtk::prelude::*;
+    use webkit2gtk::WebViewExt;
+    gtk::init().map_err(|e| {
+        anyhow::anyhow!("Desktop unavailable ({e}). Open {url} for a persistent workspace.")
+    })?;
+    let frame = gtk::Window::new(gtk::WindowType::Toplevel);
+    frame.set_title("Canon");
+    frame.set_default_size(1250, 810);
+    let view = webkit2gtk::WebView::new();
+    let weak = frame.downgrade();
+    view.connect_title_notify(move |view| {
+        if let Some(frame) = weak.upgrade()
+            && let Some(title) = view.title()
+        {
+            frame.set_title(&title);
+        }
+    });
+    frame.add(&view);
+    frame.connect_destroy(|_| gtk::main_quit());
+    view.load_uri(url);
+    frame.show_all();
+    gtk::main();
     Ok(())
 }
 
-fn router(root: PathBuf) -> Router {
+#[cfg(not(target_os = "linux"))]
+fn window(url: &str) -> Result<()> {
+    println!("Open {url} in your browser. Press Ctrl+C to quit.");
+    std::thread::park();
+    Ok(())
+}
+
+fn router(root: PathBuf, address: String) -> Router {
     let state = AppState {
         root: Arc::new(root),
     };
@@ -95,12 +135,42 @@ fn router(root: PathBuf) -> Router {
         .route("/api/save", post(save))
         .route("/api/write", post(write))
         .route("/api/audit", post(audit))
-        .layer(CorsLayer::permissive())
+        .layer(axum::middleware::from_fn(
+            move |req: axum::extract::Request, next: axum::middleware::Next| {
+                let address = address.clone();
+                async move {
+                    let headers = req.headers();
+                    if headers.get("host").and_then(|h| h.to_str().ok()) != Some(address.as_str())
+                        || headers
+                            .get("origin")
+                            .is_some_and(|o| o != format!("http://{address}").as_str())
+                        || (req.method() == "POST" && !headers.contains_key("x-canon-request"))
+                    {
+                        return StatusCode::FORBIDDEN.into_response();
+                    }
+                    let mut response = next.run(req).await;
+                    response
+                        .headers_mut()
+                        .insert("x-canon-workspace", "1".parse().unwrap());
+                    response
+                        .headers_mut()
+                        .insert("cache-control", "no-store".parse().unwrap());
+                    response
+                        .headers_mut()
+                        .insert("x-frame-options", "DENY".parse().unwrap());
+                    response
+                }
+            },
+        ))
         .with_state(state)
 }
 
-async fn index() -> Html<&'static str> {
-    Html(include_str!("../web/index.html"))
+async fn index() -> Html<String> {
+    Html(
+        std::env::var_os("CANON_DEV_INDEX")
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .unwrap_or_else(|| include_str!("../web/index.html").into()),
+    )
 }
 
 async fn project_info(State(state): State<AppState>) -> Result<impl IntoResponse, ApiRejection> {
@@ -230,9 +300,21 @@ fn safe_path(root: &Path, relative: &str) -> Result<PathBuf> {
             .all(|component| matches!(component, std::path::Component::Normal(_))),
         "Invalid file path"
     );
+    let mut checked = root.to_path_buf();
+    for part in relative_path.components() {
+        checked.push(part);
+        ensure!(!checked.is_symlink(), "Linked paths are unavailable");
+    }
     if relative == "canon.toml" {
         return Ok(root.join(relative_path));
     }
+    ensure!(
+        relative_path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("txt") || ext.eq_ignore_ascii_case("md"))
+            && !relative.split('/').any(|s| s.starts_with('.')),
+        "Choose a visible text file"
+    );
     let first = relative_path
         .components()
         .next()
