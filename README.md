@@ -44,7 +44,7 @@ The same engine serves any long-form text that must not contradict its record: m
 
 ## Running Canon
 
-Canon is a standalone Rust application. It does not require Pi. Pi's local SubQ configuration is used as a convenience when `~/.config/subq/key` exists. You can also set `SUBQ_API_KEY` explicitly.
+Canon is a standalone Rust application. The browser workspace is the primary interface for reading and editing text. It does not require Pi. Pi's local SubQ configuration is used as a convenience when `~/.config/subq/key` exists. You can also set `SUBQ_API_KEY` explicitly.
 
 ```bash
 cargo run -- init examples/my-book --author "Your name" --concept "A lighthouse keeper finds a map in the fog"
@@ -56,7 +56,7 @@ cargo run -- generate --sources examples/records --output report.md
 cargo run
 ```
 
-The last command opens the TUI. The CLI and TUI share the same engine. Canon sends the complete project context to Savant, drafts the requested work, checks source quotations locally, and saves a draft with a continuity report. A failed citation is treated as a failed review rather than silently presented as evidence.
+The last command starts the web workspace at `http://127.0.0.1:3000`. The TUI remains available with `canon tui`, and both interfaces share the same engine. Canon sends the complete project context to Savant, drafts the requested work, checks source quotations locally, and saves a draft with a continuity report. A failed citation is treated as a failed review rather than silently presented as evidence.
 
 Run the complete walkthrough with:
 
@@ -75,3 +75,16 @@ cargo run -- --project examples/book context
 cargo run -- --project examples/book compile --output /tmp/canon-book.md
 cargo test --release
 ```
+
+### Browser workspace
+
+Start Canon from an initialized project and open the printed local URL.
+
+```bash
+cargo install --path . --locked
+canon --project examples/book
+# or choose a port explicitly
+canon --project examples/book serve --port 3000
+```
+
+The workspace has a file navigator, manuscript editor, save action, full-context writing action, continuity audit, project context statistics, and activity log. It only exposes the project's `manuscript/`, `bible/`, and `documents/` folders to the browser. `canon tui` keeps the terminal interface available.
