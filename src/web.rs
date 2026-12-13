@@ -1,0 +1,213 @@
+use crate::{engine, project, Job};
+use anyhow::{Context, Result, ensure};
+use axum::{
+    Router,
+    extract::{Json, Query, State},
+    http::StatusCode,
+    response::{Html, IntoResponse},
+    routing::{get, post},
+};
+use serde::{Deserialize, Serialize};
+use std::{path::{Path, PathBuf}, sync::Arc};
+use tokio::sync::mpsc;
+use tower_http::cors::CorsLayer;
+
+#[derive(Clone)]
+struct AppState {
+    root: Arc<PathBuf>,
+}
+
+#[derive(Serialize)]
+struct ApiError {
+    error: String,
+}
+
+#[derive(Deserialize)]
+struct FileQuery {
+    path: String,
+}
+
+#[derive(Deserialize)]
+struct SaveRequest {
+    path: String,
+    text: String,
+}
+
+#[derive(Deserialize)]
+struct WriteRequest {
+    task: String,
+    #[serde(default = "one")]
+    chapters: usize,
+}
+
+fn one() -> usize {
+    1
+}
+
+pub async fn serve(root: PathBuf, host: String, port: u16) -> Result<()> {
+    project::book(&root).context("The web workspace needs a Canon project. Run canon init first")?;
+    let state = AppState {
+        root: Arc::new(root),
+    };
+    let app = Router::new()
+        .route("/", get(index))
+        .route("/api/project", get(project_info))
+        .route("/api/files", get(files))
+        .route("/api/file", get(file))
+        .route("/api/save", post(save))
+        .route("/api/write", post(write))
+        .route("/api/audit", post(audit))
+        .layer(CorsLayer::permissive())
+        .with_state(state);
+    let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
+    println!("Canon web workspace listening at http://{host}:{port}");
+    axum::serve(listener, app).await?;
+    Ok(())
+}
+
+async fn index() -> Html<&'static str> {
+    Html(include_str!("../web/index.html"))
+}
+
+async fn project_info(
+    State(state): State<AppState>,
+) -> Result<impl IntoResponse, ApiRejection> {
+    let book = project::book(&state.root).map_err(ApiRejection::from)?;
+    let sources = project::sources(&state.root, true).map_err(ApiRejection::from)?;
+    Ok(Json(serde_json::json!({
+        "book": book,
+        "stats": project::stats(&sources)
+    })))
+}
+
+async fn files(State(state): State<AppState>) -> Result<impl IntoResponse, ApiRejection> {
+    let sources = project::sources(&state.root, true).map_err(ApiRejection::from)?;
+    Ok(Json(
+        sources
+            .into_iter()
+            .map(|source| {
+                serde_json::json!({
+                    "path": source.path,
+                    "chars": source.text.chars().count()
+                })
+            })
+            .collect::<Vec<_>>(),
+    ))
+}
+
+async fn file(
+    State(state): State<AppState>,
+    Query(query): Query<FileQuery>,
+) -> Result<impl IntoResponse, ApiRejection> {
+    let path = safe_path(&state.root, &query.path).map_err(ApiRejection::from)?;
+    let text = std::fs::read_to_string(path).map_err(ApiRejection::from)?;
+    Ok(Json(serde_json::json!({
+        "path": query.path,
+        "text": text
+    })))
+}
+
+async fn save(
+    State(state): State<AppState>,
+    Json(request): Json<SaveRequest>,
+) -> Result<impl IntoResponse, ApiRejection> {
+    let path = safe_path(&state.root, &request.path).map_err(ApiRejection::from)?;
+    ensure!(
+        path.exists(),
+        "Only existing manuscript, bible, and document files can be edited"
+    )
+    .map_err(ApiRejection::from)?;
+    project::save(&path, &request.text).map_err(ApiRejection::from)?;
+    Ok(Json(serde_json::json!({ "saved": request.path })))
+}
+
+async fn write(
+    State(state): State<AppState>,
+    Json(request): Json<WriteRequest>,
+) -> Result<impl IntoResponse, ApiRejection> {
+    ensure!(
+        request.chapters > 0 && request.chapters <= 12,
+        "Chapters must be between 1 and 12"
+    )
+    .map_err(ApiRejection::from)?;
+    let (sender, mut receiver) = mpsc::unbounded_channel();
+    let root = (*state.root).clone();
+    let worker = tokio::spawn(async move {
+        engine::execute(
+            root,
+            Job::Write {
+                chapters: request.chapters,
+                task: request.task,
+            },
+            sender,
+        )
+        .await
+    });
+    let mut logs = Vec::new();
+    while let Some(line) = receiver.recv().await {
+        logs.push(line);
+    }
+    worker
+        .await
+        .map_err(|error| ApiRejection::from(anyhow::anyhow!(error)))?
+        .map_err(ApiRejection::from)?;
+    Ok(Json(serde_json::json!({ "ok": true, "logs": logs })))
+}
+
+async fn audit(State(state): State<AppState>) -> Result<impl IntoResponse, ApiRejection> {
+    let (sender, mut receiver) = mpsc::unbounded_channel();
+    let root = (*state.root).clone();
+    let worker = tokio::spawn(async move { engine::execute(root, Job::Audit, sender).await });
+    let mut logs = Vec::new();
+    while let Some(line) = receiver.recv().await {
+        logs.push(line);
+    }
+    worker
+        .await
+        .map_err(|error| ApiRejection::from(anyhow::anyhow!(error)))?
+        .map_err(ApiRejection::from)?;
+    Ok(Json(serde_json::json!({ "ok": true, "logs": logs })))
+}
+
+fn safe_path(root: &Path, relative: &str) -> Result<PathBuf> {
+    let relative_path = Path::new(relative);
+    ensure!(
+        relative_path
+            .components()
+            .all(|component| matches!(component, std::path::Component::Normal(_))),
+        "Invalid file path"
+    );
+    let first = relative_path
+        .components()
+        .next()
+        .context("Missing file path")?
+        .as_os_str()
+        .to_string_lossy();
+    ensure!(
+        matches!(first.as_ref(), "manuscript" | "bible" | "documents"),
+        "Only project text folders are available"
+    );
+    let path = root.join(relative_path);
+    ensure!(path.starts_with(root), "Path escapes project");
+    Ok(path)
+}
+
+struct ApiRejection(anyhow::Error);
+
+impl From<anyhow::Error> for ApiRejection {
+    fn from(error: anyhow::Error) -> Self {
+        Self(error)
+    }
+}
+
+impl IntoResponse for ApiRejection {
+    fn into_response(self) -> axum::response::Response {
+        (
+            StatusCode::BAD_REQUEST,
+            Json(ApiError {
+                error: format!("{:#}", self.0),
+            }),
+        )
+            .into_response()
+    }
+}
