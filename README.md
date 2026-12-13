@@ -61,6 +61,15 @@ cargo run
 
 The last command opens the TUI. The CLI and TUI share the same engine. Canon sends the complete project context to Savant, drafts the requested work, checks source quotations locally, and saves a draft with a continuity report. A failed citation is treated as a failed review rather than silently presented as evidence.
 
+Run the complete walkthrough with:
+
+```bash
+./scripts/demo.sh
+RUN_MODEL=1 ./scripts/demo.sh
+```
+
+The first command stays local. The second command uses Savant when `SUBQ_API_KEY` or `~/.config/subq/key` is available.
+
 Try the included demos without making a model request.
 
 ```bash
