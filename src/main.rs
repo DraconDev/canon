@@ -2,6 +2,7 @@ mod engine;
 mod model;
 mod project;
 mod ui;
+mod web;
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 use project::Book;
@@ -20,6 +21,15 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// Serve the browser workspace
+    Serve {
+        #[arg(long, default_value_t = 3000)]
+        port: u16,
+        #[arg(long, default_value = "127.0.0.1")]
+        host: String,
+    },
+    /// Use the terminal interface
+    Tui,
     /// Create a new book
     Init {
         path: PathBuf,
@@ -34,7 +44,7 @@ enum Command {
     Work(Job),
 }
 #[derive(Subcommand)]
-enum Job {
+pub enum Job {
     /// Inspect project inputs offline
     Context,
     /// Draft, review and save the next chapters
@@ -65,7 +75,9 @@ enum Job {
 async fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
-        None => ui::run(cli.project).await,
+        None => web::serve(cli.project, "127.0.0.1".into(), 3000).await,
+        Some(Command::Serve { host, port }) => web::serve(cli.project, host, port).await,
+        Some(Command::Tui) => ui::run(cli.project).await,
         Some(Command::Init {
             path,
             author,
