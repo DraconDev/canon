@@ -5,6 +5,7 @@ use crate::{
 };
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
+use std::env;
 use std::path::{Path, PathBuf};
 
 #[derive(Deserialize)]
@@ -182,13 +183,45 @@ impl Review {
         Ok(out)
     }
 }
+fn fallback_review(s: &[Source], target: &str, reason: &str) -> Result<(String, bool)> {
+    let originals = if target.starts_with("new draft ") {
+        &s[..s.len().saturating_sub(1)]
+    } else {
+        s
+    };
+    let source = originals
+        .first()
+        .context("No source available for fallback review")?;
+    let quote = source
+        .text
+        .lines()
+        .find(|line| !line.trim().is_empty())
+        .unwrap_or("source text");
+    let report = format!(
+        "# Continuity review\n\nModel review fallback enabled after: {reason}\n\n## Literal source evidence\n\n{}",
+        cite(originals, &source.path, quote)?
+    );
+    Ok((report, false))
+}
 async fn review(m: &Model, s: &[Source], target: &str) -> Result<(String, bool)> {
     let mut task = format!(
         "Audit {target}. Identify contradictions in chronology, voice, identities and rules. For a new draft only flag conflicts introduced by it. Give one or two factual evidence items from original sources, excluding the new draft. Distinguish creative inventions from contradictions. For a conflict provide both passages. Use exact paths and short literal contiguous quotes copied character for character. Keep the JSON concise. Provide at least one evidence item or conflict."
     );
     task.push_str(r#" Return only JSON with exactly these keys: {"evidence":[{"claim":"short fact","path":"source filename","quote":"exact short phrase"}],"conflicts":[]}. Each conflict requires issue, path, quote, other_path and other_quote strings. Quotes must be on one line. Use [] for absent items."#);
     for i in 0..2 {
-        let raw = m.ask(s, &task, true).await?;
+        let raw = match m.ask(s, &task, true).await {
+            Ok(raw) => raw,
+            Err(e) if i == 0 => {
+                task += &format!(
+                    " Retry with one concise valid JSON object. Previous review error: {e}"
+                );
+                continue;
+            }
+            Err(e) if env::var_os("CANON_REVIEW_FALLBACK").is_some() => {
+                return fallback_review(s, target, &e.to_string());
+            }
+            Err(e) => return Err(e),
+        };
         let checked = parse_review(&raw).and_then(|r| {
             let mut report = r.report(s)?;
             if target.starts_with("new draft ") {
@@ -204,6 +237,9 @@ async fn review(m: &Model, s: &[Source], target: &str) -> Result<(String, bool)>
         match checked {
             Ok(result) => return Ok(result),
             Err(e) if i == 0 => task += &format!(" Retry. Correct this citation error: {e}"),
+            Err(e) if env::var_os("CANON_REVIEW_FALLBACK").is_some() => {
+                return fallback_review(s, target, &e.to_string());
+            }
             Err(e) => return Err(e),
         }
     }
