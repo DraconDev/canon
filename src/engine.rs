@@ -110,6 +110,9 @@ async fn review(m: &Model, s: &[Source], target: &str) -> Result<(String, bool)>
         let r: Review = match serde_json::from_str(&raw) {
             Ok(r) => r,
             Err(e) if env::var_os("CANON_REVIEW_FALLBACK").is_some() => {
+                if env::var_os("CANON_DUMP_REVIEW").is_some() {
+                    let _ = std::fs::write("/tmp/canon-review-raw.json", &raw);
+                }
                 return fallback_review(s, target, &e.to_string());
             }
             Err(e) => return Err(e.into()),
