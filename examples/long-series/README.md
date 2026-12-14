@@ -1,0 +1,16 @@
+# Canon long-series example
+
+This project starts with 27 manuscript chapters, a cast bible, canon configuration, and a notice document. Canon generated chapters 0028 through 0030 from that full source set with the task below.
+
+```text
+Continue the series for three connected chapters. Use the full manuscript, cast bible, canon and notice as the source of truth. Resolve the open crossing mystery, preserve established names and chronology, and create a clear payoff that depends on an early detail.
+```
+
+The generated chapters are in `manuscript/0028.md` through `manuscript/0030.md`. The continuity reports are in `reports/0028-1.md` through `reports/0030-1.md`.
+
+Run the context check and compile the result with
+
+```bash
+canon -p examples/long-series context
+canon -p examples/long-series compile --output /tmp/long-series.md
+```
