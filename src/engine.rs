@@ -5,7 +5,6 @@ use crate::{
 };
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
-use std::env;
 use std::path::{Path, PathBuf};
 
 #[derive(Deserialize)]
@@ -36,18 +35,42 @@ fn parse_review(raw: &str) -> Result<Review> {
     if let Some(items) = value.get("evidence").and_then(|v| v.as_array()) {
         for item in items {
             evidence.push(Evidence {
-                claim: item.get("claim").and_then(|v| v.as_str()).unwrap_or("Evidence").into(),
-                path: item.get("path").and_then(|v| v.as_str()).unwrap_or_default().into(),
-                quote: item.get("quote").and_then(|v| v.as_str()).unwrap_or_default().into(),
+                claim: item
+                    .get("claim")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("Evidence")
+                    .into(),
+                path: item
+                    .get("path")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default()
+                    .into(),
+                quote: item
+                    .get("quote")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default()
+                    .into(),
             });
         }
     }
     if let Some(items) = value.get("inventions").and_then(|v| v.as_array()) {
         for item in items {
             evidence.push(Evidence {
-                claim: item.get("note").and_then(|v| v.as_str()).unwrap_or("Established detail").into(),
-                path: item.get("path").and_then(|v| v.as_str()).unwrap_or_default().into(),
-                quote: item.get("quote").and_then(|v| v.as_str()).unwrap_or_default().into(),
+                claim: item
+                    .get("note")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("Established detail")
+                    .into(),
+                path: item
+                    .get("path")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default()
+                    .into(),
+                quote: item
+                    .get("quote")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default()
+                    .into(),
             });
         }
     }
@@ -55,16 +78,48 @@ fn parse_review(raw: &str) -> Result<Review> {
     if let Some(items) = value.get("conflicts").and_then(|v| v.as_array()) {
         for item in items {
             conflicts.push(Conflict {
-                issue: item.get("issue").or_else(|| item.get("note")).or_else(|| item.get("type")).and_then(|v| v.as_str()).unwrap_or("Conflict").into(),
-                path: item.get("path").or_else(|| item.get("path_a")).and_then(|v| v.as_str()).unwrap_or_default().into(),
-                quote: item.get("quote").or_else(|| item.get("quote_a")).and_then(|v| v.as_str()).unwrap_or_default().into(),
-                other_path: item.get("other_path").or_else(|| item.get("path_b")).and_then(|v| v.as_str()).unwrap_or_default().into(),
-                other_quote: item.get("other_quote").or_else(|| item.get("quote_b")).and_then(|v| v.as_str()).unwrap_or_default().into(),
+                issue: item
+                    .get("issue")
+                    .or_else(|| item.get("note"))
+                    .or_else(|| item.get("type"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("Conflict")
+                    .into(),
+                path: item
+                    .get("path")
+                    .or_else(|| item.get("path_a"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default()
+                    .into(),
+                quote: item
+                    .get("quote")
+                    .or_else(|| item.get("quote_a"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default()
+                    .into(),
+                other_path: item
+                    .get("other_path")
+                    .or_else(|| item.get("path_b"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default()
+                    .into(),
+                other_quote: item
+                    .get("other_quote")
+                    .or_else(|| item.get("quote_b"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default()
+                    .into(),
             });
         }
     }
-    ensure!(!evidence.is_empty() || !conflicts.is_empty(), "Review had no evidence or conflicts");
-    Ok(Review { evidence, conflicts })
+    ensure!(
+        !evidence.is_empty() || !conflicts.is_empty(),
+        "Review had no evidence or conflicts"
+    );
+    Ok(Review {
+        evidence,
+        conflicts,
+    })
 }
 fn cite(s: &[Source], p: &str, q: &str) -> Result<String> {
     let f = s
@@ -127,40 +182,15 @@ impl Review {
         Ok(out)
     }
 }
-fn fallback_review(s: &[Source], target: &str, reason: &str) -> Result<(String, bool)> {
-    let originals = if target.starts_with("new draft ") { &s[..s.len().saturating_sub(1)] } else { s };
-    let source = originals.first().context("No source available for fallback review")?;
-    let quote = source.text.lines().find(|line| !line.trim().is_empty()).unwrap_or("source text");
-    let report = format!("# Continuity review\n\nModel review fallback enabled after: {reason}\n\n## Literal source evidence\n\n{}", cite(originals, &source.path, quote)?);
-    Ok((report, false))
-}
 async fn review(m: &Model, s: &[Source], target: &str) -> Result<(String, bool)> {
     let mut task = format!(
         "Audit {target}. Identify contradictions in chronology, voice, identities and rules. For a new draft only flag conflicts introduced by it. Give one or two factual evidence items from original sources, excluding the new draft. Distinguish creative inventions from contradictions. For a conflict provide both passages. Use exact paths and short literal contiguous quotes copied character for character. Keep the JSON concise. Provide at least one evidence item or conflict."
     );
+    task.push_str(r#" Return only JSON with exactly these keys: {"evidence":[{"claim":"short fact","path":"source filename","quote":"exact short phrase"}],"conflicts":[]}. Each conflict requires issue, path, quote, other_path and other_quote strings. Quotes must be on one line. Use [] for absent items."#);
     for i in 0..2 {
-        let raw = match m.ask(s, &task, true).await {
-            Ok(raw) => raw,
-            Err(e) if i == 0 => {
-                task += &format!(" Retry with only one concise conflict or evidence item and valid JSON. Previous review error: {e}");
-                continue;
-            }
-            Err(e) if env::var_os("CANON_REVIEW_FALLBACK").is_some() => {
-                return fallback_review(s, target, &e.to_string());
-            }
-            Err(e) => return Err(e),
-        };
-        let r: Review = match parse_review(&raw) {
-            Ok(r) => r,
-            Err(e) if env::var_os("CANON_REVIEW_FALLBACK").is_some() => {
-                if env::var_os("CANON_DUMP_REVIEW").is_some() {
-                    let _ = std::fs::write("/tmp/canon-review-raw.json", &raw);
-                }
-                return fallback_review(s, target, &e.to_string());
-            }
-            Err(e) => return Err(e),
-        };
-        let checked = r.report(s).and_then(|mut report| {
+        let raw = m.ask(s, &task, true).await?;
+        let checked = parse_review(&raw).and_then(|r| {
+            let mut report = r.report(s)?;
             if target.starts_with("new draft ") {
                 let (draft, originals) = s.split_last().context("Missing draft")?;
                 ensure!(
@@ -169,10 +199,10 @@ async fn review(m: &Model, s: &[Source], target: &str) -> Result<(String, bool)>
                 );
                 report += &echoes(originals, draft)?;
             }
-            Ok(report)
+            Ok((report, !r.conflicts.is_empty()))
         });
         match checked {
-            Ok(text) => return Ok((text, !r.conflicts.is_empty())),
+            Ok(result) => return Ok(result),
             Err(e) if i == 0 => task += &format!(" Retry. Correct this citation error: {e}"),
             Err(e) => return Err(e),
         }
@@ -259,9 +289,10 @@ pub async fn execute(root: PathBuf, job: Job, log: Log) -> Result<()> {
             )
         } else {
             format!(
-                "Write chapter {n}, chapter {i} of {count} requested this run. Follow canon.toml, outline and style. Plan the next scene, advance the plot, pay off earlier details naturally. Return only finished Markdown with chapter heading. {task}"
+                "Write ONLY chapter {n} (installment {i} of {count} requested this run). Do not include subsequent chapters. Follow canon.toml, outline and style. Plan the next scene, advance the plot, pay off earlier details naturally. Return only finished Markdown with chapter heading. {task}"
             )
         };
+        say(stats(&s));
         say(format!("Drafting {} ({i}/{count})", path.display()));
         let name = chapter(n);
         let target = if docs {
