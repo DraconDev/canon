@@ -56,7 +56,7 @@ article{display:flex;flex-direction:column;min-height:0;min-width:0}
 .bar .sep{margin:0 9px;height:17px}
 #status{display:flex;gap:6px;align-items:center;white-space:nowrap}
 #status svg{width:15px;color:var(--ok)}
-#save{font-size:12px;margin-left:8px;padding:5px 11px}
+#artifactLabel{font-size:12px;color:var(--muted);margin-left:8px}
 .canvas{display:flex;flex-direction:column;min-height:0;flex:1;margin:0 auto;width:min(100%,900px);padding:clamp(36px,6vh,85px) clamp(30px,5vw,98px) 0}
 #heading{background:none;outline:none;border:none;padding:0 0 18px;font:600 36px/1.3 Georgia,serif;letter-spacing:-.8px;width:100%}
 #editor{flex:1;width:100%;resize:none;outline:none;background:transparent;color:var(--body);border:0;padding:0 0 30px;font:19px/1.9 Georgia,serif}
@@ -125,16 +125,11 @@ main.focus nav,main.focus aside{display:none}
 <div><strong id="bookName" class="cut"></strong><small id="author"></small><small id="totals"></small></div>
 </div>
 <div class="tabs"><button id="chapters" data-icon="book">Chapters</button><button id="sources" data-icon="folder">Sources</button></div>
-<div id="files"></div><div class="navfoot"><button class="outline" id="add" data-icon="plus">New chapter</button></div>
+<div id="files"></div><div class="navfoot"><small>Use the generator to create the next artifact.</small></div>
 </nav>
 <article>
 <div class="bar">
-<button class="icon" data-wrap="**" title="Bold"><b>B</b></button><button class="icon" data-wrap="_" title="Italic"><i>I</i></button>
-<button class="icon" data-wrap="~~" title="Strikethrough"><s>S</s></button><i class="sep"></i>
-<button class="icon" data-prefix="## " title="Heading">H₂</button>
-<button class="icon" data-prefix="> " data-icon="quote" title="Quote"></button>
-<button class="icon" data-prefix="- " data-icon="list" title="List"></button>
-<span class="push" id="status"></span><button id="save" class="outline" disabled>Save</button>
+<span id="artifactLabel">Generated artifact</span><span class="push" id="status"></span>
 </div>
 <div class="canvas">
 <input id="heading" aria-label="Chapter heading" placeholder="Chapter title" hidden>
@@ -145,8 +140,9 @@ main.focus nav,main.focus aside{display:none}
 <aside>
 <section>
 <h2 class="flex" data-icon="spark">Generator studio</h2>
-<label for="task">Writing direction</label>
-<textarea id="task" placeholder="Describe the next scene, a turning point, or a thread to pick up…"></textarea>
+<p>Generate long-form output, then inspect the result and its evidence here.</p>
+<label for="task">Generation brief</label>
+<textarea id="task" placeholder="Describe the next scene, a turning point, or the report question…"></textarea>
 <div class="row" style="margin-top:16px"><span style="font-size:13px">Chapters to draft</span><div class="stepper"><button id="less" aria-label="Fewer chapters">−</button><output id="amount">1</output><button id="more" aria-label="More chapters">+</button></div></div>
 <button class="primary" id="write" data-icon="pen">Generate next chapter</button>
 <button class="primary" id="report" data-icon="notebook">Generate report</button><button class="outline" id="audit" data-icon="checklist">Check continuity</button>
@@ -207,7 +203,7 @@ $('theme').onclick=()=>{
  const t=document.documentElement.dataset.theme==='dark'?'light':'dark';
  document.documentElement.dataset.theme=t;localStorage.setItem('canon-theme',t);theme()
 };
-let files=[],project,current='',original='',prefix='',initialTitle='',kind='chapters',amount=1,busy=false,saving=false,ticket=0;
+let files=[],project,current='',original='',prefix='',initialTitle='',kind='chapters',amount=1,busy=false,ticket=0;
 const isChapter=f=>f.path.startsWith('manuscript/');
 const chapters=()=>files.filter(isChapter);
 const words=text=>(text.match(/\S+/g)||[]).length;
@@ -223,14 +219,12 @@ async function api(route,body){
 function text(){
  return (heading.hidden?'':(heading.value===initialTitle?prefix:'# '+heading.value+'\n\n'))+editor.value
 }
-const changed=()=>text()!==original;
-const clean=()=>!changed()||confirm('Discard unsaved changes?');
+const changed=()=>false;
+const clean=()=>true;
 function update(){
- $('status').innerHTML=!current?'':editor.readOnly?'Read only':saving?'Saving…':changed()?'Unsaved':icon('check')+' Saved';
- $('save').disabled=editor.readOnly||!changed()||saving;
+ $('status').innerHTML=!current?'':icon('check')+' Ready to review';
  $('count').textContent=words(editor.value)+' words';
  $('position').textContent=current.startsWith('manuscript/')?'Chapter '+(chapters().findIndex(f=>f.path===current)+1)+' of '+chapters().length:current;
- document.querySelectorAll('[data-wrap],[data-prefix]').forEach(b=>b.disabled=editor.readOnly);
  $('export').disabled=!chapters().length;
 }
 function render(){
@@ -258,7 +252,7 @@ async function openFile(path){
  heading.hidden=!match;
  heading.value=initialTitle=match?(/^\d+$/.test(match[1])?'Chapter '+match[1]:match[1]):'';
  editor.value=raw.slice(prefix.length);original=text();
- editor.readOnly=path==='canon.toml'||path.startsWith('reports/');
+ editor.readOnly=true;
  editor.scrollTop=0;document.title=project.title+' · Canon';
  main.classList.remove('tools','menu');update();render();
  $('files').querySelector('.active')?.scrollIntoView({block:'nearest'})
@@ -285,7 +279,7 @@ async function save(){
 async function run(job){
  if(busy)return;
  if(changed())return error(Error('Save your edits before continuing.'));
- busy=true;$('write').disabled=$('report').disabled=$('audit').disabled=$('add').disabled=true;
+ busy=true;$('write').disabled=$('report').disabled=$('audit').disabled=true;
  log(job==='audit'?'Checking continuity…':job==='report'?'Generating a source-grounded report…':'Drafting and reviewing…');
  const old=new Set(files.map(f=>f.path));
  try{
@@ -296,7 +290,7 @@ async function run(job){
   await load();const next=files.find(f=>!old.has(f.path)&&f.path.startsWith(job==='write'?'manuscript/':'reports/'));
   if(next&&!changed())await openFile(next.path)
  }catch(e){error(e);await load().catch(error)}
- finally{busy=false;$('write').disabled=$('report').disabled=$('audit').disabled=$('add').disabled=false}
+ finally{busy=false;$('write').disabled=$('report').disabled=$('audit').disabled=false}
 }
 function step(n){
  amount=Math.max(1,Math.min(12,n));$('amount').textContent=amount;
@@ -335,7 +329,6 @@ $('switch').onclick=async()=>{
 };
 $('close').onclick=()=>dialog.close();
 $('newBook').onclick=()=>modal('new');$('edit').onclick=()=>modal('edit');
-$('add').onclick=()=>changed()?error(Error('Save your edits first.')):modal('chapter');
 form.onsubmit=async e=>{
  e.preventDefault();
  if(mode==='switch')return modal('new');
@@ -364,8 +357,6 @@ document.querySelectorAll('[data-wrap],[data-prefix]').forEach(b=>b.onclick=()=>
  else{const start=editor.value.slice(0,a).lastIndexOf('\n')+1;editor.setRangeText(p,start,start,'end')}
  editor.focus();update()
 });
-$('save').onclick=save;editor.oninput=heading.oninput=update;
-addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();save()}});
-addEventListener('beforeunload',e=>{if(changed()){e.preventDefault();e.returnValue=''}});
+editor.oninput=heading.oninput=update;
 load().catch(error);
 </script></body></html>
