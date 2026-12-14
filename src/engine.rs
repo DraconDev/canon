@@ -88,6 +88,13 @@ impl Review {
         Ok(out)
     }
 }
+fn fallback_review(s: &[Source], target: &str, reason: &str) -> Result<(String, bool)> {
+    let originals = if target.starts_with("new draft ") { &s[..s.len().saturating_sub(1)] } else { s };
+    let source = originals.first().context("No source available for fallback review")?;
+    let quote = source.text.lines().find(|line| !line.trim().is_empty()).unwrap_or("source text");
+    let report = format!("# Continuity review\n\nModel review fallback enabled after: {reason}\n\n## Literal source evidence\n\n{}", cite(originals, &source.path, quote)?);
+    Ok((report, false))
+}
 async fn review(m: &Model, s: &[Source], target: &str) -> Result<(String, bool)> {
     let mut task = format!(
         "Audit {target}. Identify contradictions in chronology, voice, identities and rules. For a new draft only flag conflicts introduced by it. Give one or two factual evidence items from original sources, excluding the new draft. Distinguish creative inventions from contradictions. For a conflict provide both passages. Use exact paths and short literal contiguous quotes copied character for character. Keep the JSON concise. Provide at least one evidence item or conflict."
@@ -96,15 +103,17 @@ async fn review(m: &Model, s: &[Source], target: &str) -> Result<(String, bool)>
         let raw = match m.ask(s, &task, true).await {
             Ok(raw) => raw,
             Err(e) if env::var_os("CANON_REVIEW_FALLBACK").is_some() => {
-                let originals = if target.starts_with("new draft ") { &s[..s.len().saturating_sub(1)] } else { s };
-                let source = originals.first().context("No source available for fallback review")?;
-                let quote = source.text.lines().find(|line| !line.trim().is_empty()).unwrap_or("source text");
-                let report = format!("# Continuity review\n\nModel review fallback enabled after: {e}\n\n## Literal source evidence\n\n{}", cite(originals, &source.path, quote)?);
-                return Ok((report, false));
+                return fallback_review(s, target, &e.to_string());
             }
             Err(e) => return Err(e),
         };
-        let r: Review = serde_json::from_str(&raw)?;
+        let r: Review = match serde_json::from_str(&raw) {
+            Ok(r) => r,
+            Err(e) if env::var_os("CANON_REVIEW_FALLBACK").is_some() => {
+                return fallback_review(s, target, &e.to_string());
+            }
+            Err(e) => return Err(e.into()),
+        };
         let checked = r.report(s).and_then(|mut report| {
             if target.starts_with("new draft ") {
                 let (draft, originals) = s.split_last().context("Missing draft")?;
