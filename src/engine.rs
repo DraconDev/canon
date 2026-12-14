@@ -89,7 +89,7 @@ impl Review {
 }
 async fn review(m: &Model, s: &[Source], target: &str) -> Result<(String, bool)> {
     let mut task = format!(
-        "Audit {target}. Identify contradictions in chronology, voice, identities and rules. For a new draft only flag conflicts introduced by it. For each established factual claim give evidence from the original sources, excluding the new draft. Distinguish creative inventions from contradictions. For conflicts provide both passages. Use exact path fields and short literal contiguous quotes copied character for character. Keep the response very concise with at most 4 evidence items and 2 conflicts. Provide at least one evidence item or conflict."
+        "Audit {target}. Identify contradictions in chronology, voice, identities and rules. For a new draft only flag conflicts introduced by it. Give one or two factual evidence items from original sources, excluding the new draft. Distinguish creative inventions from contradictions. For a conflict provide both passages. Use exact paths and short literal contiguous quotes copied character for character. Keep the JSON concise. Provide at least one evidence item or conflict."
     );
     for i in 0..2 {
         let raw = m.ask(s, &task, true).await?;
