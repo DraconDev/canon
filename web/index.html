@@ -203,7 +203,7 @@ $('theme').onclick=()=>{
  const t=document.documentElement.dataset.theme==='dark'?'light':'dark';
  document.documentElement.dataset.theme=t;localStorage.setItem('canon-theme',t);theme()
 };
-let files=[],project,current='',original='',prefix='',initialTitle='',kind='chapters',amount=1,busy=false,ticket=0;
+let files=[],project,current='',prefix='',initialTitle='',kind='chapters',amount=1,busy=false,ticket=0;
 const isChapter=f=>f.path.startsWith('manuscript/');
 const chapters=()=>files.filter(isChapter);
 const words=text=>(text.match(/\S+/g)||[]).length;
@@ -216,10 +216,6 @@ async function api(route,body){
  if(!r.ok)throw Error(data.error||'Request failed '+r.status);
  return data
 }
-function text(){
- return (heading.hidden?'':(heading.value===initialTitle?prefix:'# '+heading.value+'\n\n'))+editor.value
-}
-const changed=()=>false;
 const clean=()=>true;
 function update(){
  $('status').innerHTML=!current?'':icon('check')+' Ready to review';
@@ -271,15 +267,8 @@ async function load(){
  else{editor.placeholder='Add your first chapter or draft it with Savant.';editor.readOnly=true;update()}
  }
 }
-async function save(){
- if($('save').disabled)return;
- const path=current,body=text();saving=true;update();
- try{await api('save',{path,text:body});if(current===path)original=body;await load()}
- catch(e){error(e)}finally{saving=false;update()}
-}
 async function run(job){
  if(busy)return;
- if(changed())return error(Error('Save your edits before continuing.'));
  busy=true;$('write').disabled=$('report').disabled=$('audit').disabled=true;
  log(job==='audit'?'Checking continuity…':job==='report'?'Generating a source-grounded report…':'Drafting and reviewing…');
  const old=new Set(files.map(f=>f.path));
@@ -342,8 +331,7 @@ form.onsubmit=async e=>{
  dialog.close()
  }catch(e){$('err').textContent=e.message}finally{$('submit').disabled=false}
 };
-$('export').onclick=async()=>{
- if(changed())return error(Error('Save your edits before exporting.'));
+ $('export').onclick=async()=>{
  try{const data=await api('export'),a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([data],{type:'text/markdown'}));a.download=project.title+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
  }catch(e){error(e)}
@@ -351,13 +339,6 @@ $('export').onclick=async()=>{
 $('focus').onclick=()=>{$('focus').innerHTML=icon('expand')+(main.classList.toggle('focus')?'Exit focus':'Focus mode')};
 $('menu').onclick=()=>{main.classList.remove('tools');main.classList.toggle('menu')};
 $('tools').onclick=()=>{main.classList.remove('menu');main.classList.toggle('tools')};
-document.querySelectorAll('[data-wrap],[data-prefix]').forEach(b=>b.onclick=()=>{
- if(editor.readOnly)return;
- const a=editor.selectionStart,z=editor.selectionEnd,w=b.dataset.wrap,p=b.dataset.prefix;
- if(w){const selection=editor.value.slice(a,z)||'text';editor.setRangeText(w+selection+w,a,z);editor.setSelectionRange(a+w.length,a+w.length+selection.length)}
- else{const start=editor.value.slice(0,a).lastIndexOf('\n')+1;editor.setRangeText(p,start,start,'end')}
- editor.focus();update()
-});
 editor.oninput=heading.oninput=update;
 load().catch(error);
 </script></body></html>
