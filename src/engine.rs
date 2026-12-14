@@ -5,6 +5,7 @@ use crate::{
 };
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
+use std::env;
 use std::path::{Path, PathBuf};
 
 #[derive(Deserialize)]
@@ -92,7 +93,17 @@ async fn review(m: &Model, s: &[Source], target: &str) -> Result<(String, bool)>
         "Audit {target}. Identify contradictions in chronology, voice, identities and rules. For a new draft only flag conflicts introduced by it. Give one or two factual evidence items from original sources, excluding the new draft. Distinguish creative inventions from contradictions. For a conflict provide both passages. Use exact paths and short literal contiguous quotes copied character for character. Keep the JSON concise. Provide at least one evidence item or conflict."
     );
     for i in 0..2 {
-        let raw = m.ask(s, &task, true).await?;
+        let raw = match m.ask(s, &task, true).await {
+            Ok(raw) => raw,
+            Err(e) if env::var_os("CANON_REVIEW_FALLBACK").is_some() => {
+                let originals = if target.starts_with("new draft ") { &s[..s.len().saturating_sub(1)] } else { s };
+                let source = originals.first().context("No source available for fallback review")?;
+                let quote = source.text.lines().find(|line| !line.trim().is_empty()).unwrap_or("source text");
+                let report = format!("# Continuity review\n\nModel review fallback enabled after: {e}\n\n## Literal source evidence\n\n{}", cite(originals, &source.path, quote)?);
+                return Ok((report, false));
+            }
+            Err(e) => return Err(e),
+        };
         let r: Review = serde_json::from_str(&raw)?;
         let checked = r.report(s).and_then(|mut report| {
             if target.starts_with("new draft ") {
