@@ -61,7 +61,7 @@ The installer creates a writable copy of the example in `~/.local/share/canon/la
 
 Generation runs are durable. Each run gets an ID, progress log, terminal status, and a record under `.canon/runs/`, so a long report or chapter batch can finish without keeping a browser request open.
 
-The generator keeps manual editing available, but generation is the primary workflow. Use the Writing studio for chapters or source-grounded reports. The editor saves manuscript, bible and document files. Reports and project configuration are read-only. Reading and editing work offline. Writing and auditing send the full project to Savant using `SUBQ_API_KEY` or `~/.config/subq/key`. The service uses its own environment.
+The browser workspace is generation-first. Use the Generation studio for chapters, source-grounded reports, and continuity audits, then review the resulting artifacts in place. Chapters and reports are presented as read-only outputs so the workflow stays focused on producing and checking long documents. Reading works offline. Writing and auditing send the full project to Savant using `SUBQ_API_KEY` or `~/.config/subq/key`. The service uses its own environment.
 
 ### Automation
 
