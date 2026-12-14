@@ -8,6 +8,8 @@ Continue the series for three connected chapters. Use the full manuscript, cast 
 
 The generated chapters are in `manuscript/0028.md` through `manuscript/0030.md`. The continuity reports are in `reports/0028-1.md` through `reports/0030-1.md`.
 
+The same example also includes `reports/source-report.md`, generated from the three files in `examples/records` with a source-grounded comparison task. It demonstrates the document workflow alongside the book workflow.
+
 Run the context check and compile the result with
 
 ```bash
