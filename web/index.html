@@ -285,7 +285,7 @@ async function save(){
 async function run(job){
  if(busy)return;
  if(changed())return error(Error('Save your edits before continuing.'));
- busy=true;$('write').disabled=$('audit').disabled=$('add').disabled=true;
+ busy=true;$('write').disabled=$('report').disabled=$('audit').disabled=$('add').disabled=true;
  log(job==='audit'?'Checking continuity…':'Drafting and reviewing…');
  const old=new Set(files.map(f=>f.path));
  try{
@@ -293,7 +293,7 @@ async function run(job){
  const next=files.find(f=>!old.has(f.path)&&f.path.startsWith(job==='write'?'manuscript/':'reports/'));
  if(next&&!changed())await openFile(next.path)
  }catch(e){error(e);await load().catch(error)}
- finally{busy=false;$('write').disabled=$('audit').disabled=$('add').disabled=false}
+ finally{busy=false;$('write').disabled=$('report').disabled=$('audit').disabled=$('add').disabled=false}
 }
 function step(n){
  amount=Math.max(1,Math.min(12,n));$('amount').textContent=amount;

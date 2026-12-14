@@ -59,7 +59,7 @@ The installer creates a writable copy of the example in `~/.local/share/canon/la
 - Use `canon -p PATH` for a browser tab on any initialized book. Inside a book directory, `canon` opens that book. These projects run their own server until you press Ctrl+C.
 - Use `canon -p PATH serve --port 3000` for a browser at `http://127.0.0.1:3000`.
 
-The editor saves manuscript, bible and document files. Reports and project configuration are read-only. Reading and editing work offline. Writing and auditing send the full project to Savant using `SUBQ_API_KEY` or `~/.config/subq/key`. The service uses its own environment.
+The generator keeps manual editing available, but generation is the primary workflow. Use the Writing studio for chapters or source-grounded reports. The editor saves manuscript, bible and document files. Reports and project configuration are read-only. Reading and editing work offline. Writing and auditing send the full project to Savant using `SUBQ_API_KEY` or `~/.config/subq/key`. The service uses its own environment.
 
 ### Automation
 
