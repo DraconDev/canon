@@ -203,7 +203,7 @@ $('theme').onclick=()=>{
  const t=document.documentElement.dataset.theme==='dark'?'light':'dark';
  document.documentElement.dataset.theme=t;localStorage.setItem('canon-theme',t);theme()
 };
-let files=[],project,current='',prefix='',initialTitle='',kind='chapters',amount=1,busy=false,ticket=0;
+let files=[],project,current='',prefix='',initialTitle='',amount=1,busy=false,ticket=0,workspaceSignature='';
 const isChapter=f=>f.path.startsWith('manuscript/');
 const chapters=()=>files.filter(isChapter);
 const words=text=>(text.match(/\S+/g)||[]).length;
@@ -256,6 +256,7 @@ async function openFile(path){
 }
 async function load(){
  [project,files]=await Promise.all([api('project'),api('files')]);
+ workspaceSignature=JSON.stringify([project.stats,files.map(f=>[f.path,f.chars,f.heading])]);
  $('title').textContent=$('bookName').textContent=project.title;
  $('author').textContent=project.book.author||'Anonymous';
  $('concept').textContent=project.book.concept;$('style').textContent=project.book.style||'No style specified';
@@ -266,6 +267,22 @@ async function load(){
  if(f)await openFile(f.path);
  else{editor.placeholder='Add your first chapter or draft it with Savant.';editor.readOnly=true;update()}
  }
+}
+async function syncExternal(){
+ if(busy)return;
+ try{
+  const [nextProject,nextFiles]=await Promise.all([api('project'),api('files')]);
+  const signature=JSON.stringify([nextProject.stats,nextFiles.map(f=>[f.path,f.chars,f.heading])]);
+  if(signature===workspaceSignature)return;
+  workspaceSignature=signature;project=nextProject;files=nextFiles;
+  $('title').textContent=$('bookName').textContent=project.title;
+  $('author').textContent=project.book.author||'Anonymous';
+  $('concept').textContent=project.book.concept;$('style').textContent=project.book.style||'No style specified';
+  $('tokens').textContent=project.stats.split(' · ').pop().replace(' source tokens (estimate)',' tokens');
+  if(current&&files.some(f=>f.path===current))await openFile(current);
+  else if(files[0])await openFile(files[0].path);
+  log('Updated from CLI');
+ }catch(e){/* The next poll retries while the CLI is busy. */}
 }
 async function run(job){
  if(busy)return;
@@ -341,4 +358,5 @@ $('menu').onclick=()=>{main.classList.remove('tools');main.classList.toggle('men
 $('tools').onclick=()=>{main.classList.remove('menu');main.classList.toggle('tools')};
 editor.oninput=heading.oninput=update;
 load().catch(error);
+setInterval(syncExternal,4000);
 </script></body></html>
