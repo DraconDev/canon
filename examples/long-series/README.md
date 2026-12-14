@@ -12,6 +12,8 @@ The same example also includes `reports/source-report.md`, generated from the th
 
 `reports/audit-2.md` is a full-manuscript continuity audit completed with Savant’s semantic review response. Canon accepts both the original review schema and the alternate conflict format returned by Savant, then verifies every quoted passage locally.
 
+`reports/source-report-3.md` and `reports/source-report-3.review.md` are a fresh document run using the same semantic review path. The review cites the amendment and committee minutes directly with quotations verified against the local files.
+
 Run the context check and compile the result with
 
 ```bash
