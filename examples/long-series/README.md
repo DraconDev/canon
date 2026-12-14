@@ -10,6 +10,8 @@ The generated chapters are in `manuscript/0028.md` through `manuscript/0030.md`.
 
 The same example also includes `reports/source-report.md`, generated from the three files in `examples/records` with a source-grounded comparison task. It demonstrates the document workflow alongside the book workflow.
 
+`reports/audit-2.md` is a full-manuscript continuity audit completed with Savant’s semantic review response. Canon accepts both the original review schema and the alternate conflict format returned by Savant, then verifies every quoted passage locally.
+
 Run the context check and compile the result with
 
 ```bash
