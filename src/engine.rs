@@ -27,6 +27,45 @@ struct Review {
     evidence: Vec<Evidence>,
     conflicts: Vec<Conflict>,
 }
+fn parse_review(raw: &str) -> Result<Review> {
+    if let Ok(review) = serde_json::from_str(raw) {
+        return Ok(review);
+    }
+    let value: serde_json::Value = serde_json::from_str(raw)?;
+    let mut evidence = Vec::new();
+    if let Some(items) = value.get("evidence").and_then(|v| v.as_array()) {
+        for item in items {
+            evidence.push(Evidence {
+                claim: item.get("claim").and_then(|v| v.as_str()).unwrap_or("Evidence").into(),
+                path: item.get("path").and_then(|v| v.as_str()).unwrap_or_default().into(),
+                quote: item.get("quote").and_then(|v| v.as_str()).unwrap_or_default().into(),
+            });
+        }
+    }
+    if let Some(items) = value.get("inventions").and_then(|v| v.as_array()) {
+        for item in items {
+            evidence.push(Evidence {
+                claim: item.get("note").and_then(|v| v.as_str()).unwrap_or("Established detail").into(),
+                path: item.get("path").and_then(|v| v.as_str()).unwrap_or_default().into(),
+                quote: item.get("quote").and_then(|v| v.as_str()).unwrap_or_default().into(),
+            });
+        }
+    }
+    let mut conflicts = Vec::new();
+    if let Some(items) = value.get("conflicts").and_then(|v| v.as_array()) {
+        for item in items {
+            conflicts.push(Conflict {
+                issue: item.get("issue").or_else(|| item.get("note")).or_else(|| item.get("type")).and_then(|v| v.as_str()).unwrap_or("Conflict").into(),
+                path: item.get("path").or_else(|| item.get("path_a")).and_then(|v| v.as_str()).unwrap_or_default().into(),
+                quote: item.get("quote").or_else(|| item.get("quote_a")).and_then(|v| v.as_str()).unwrap_or_default().into(),
+                other_path: item.get("other_path").or_else(|| item.get("path_b")).and_then(|v| v.as_str()).unwrap_or_default().into(),
+                other_quote: item.get("other_quote").or_else(|| item.get("quote_b")).and_then(|v| v.as_str()).unwrap_or_default().into(),
+            });
+        }
+    }
+    ensure!(!evidence.is_empty() || !conflicts.is_empty(), "Review had no evidence or conflicts");
+    Ok(Review { evidence, conflicts })
+}
 fn cite(s: &[Source], p: &str, q: &str) -> Result<String> {
     let f = s
         .iter()
@@ -107,7 +146,7 @@ async fn review(m: &Model, s: &[Source], target: &str) -> Result<(String, bool)>
             }
             Err(e) => return Err(e),
         };
-        let r: Review = match serde_json::from_str(&raw) {
+        let r: Review = match parse_review(&raw) {
             Ok(r) => r,
             Err(e) if env::var_os("CANON_REVIEW_FALLBACK").is_some() => {
                 if env::var_os("CANON_DUMP_REVIEW").is_some() {
