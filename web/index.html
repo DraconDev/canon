@@ -286,12 +286,15 @@ async function run(job){
  if(busy)return;
  if(changed())return error(Error('Save your edits before continuing.'));
  busy=true;$('write').disabled=$('report').disabled=$('audit').disabled=$('add').disabled=true;
- log(job==='audit'?'Checking continuity…':'Drafting and reviewing…');
+ log(job==='audit'?'Checking continuity…':job==='report'?'Generating a source-grounded report…':'Drafting and reviewing…');
  const old=new Set(files.map(f=>f.path));
  try{
- const result=await api(job,{task:$('task').value,chapters:amount});log(result.logs.join('\n'));await load();
- const next=files.find(f=>!old.has(f.path)&&f.path.startsWith(job==='write'?'manuscript/':'reports/'));
- if(next&&!changed())await openFile(next.path)
+  const started=await api('run',{kind:job,task:$('task').value,chapters:amount});
+  let state;
+  do{await new Promise(r=>setTimeout(r,500));state=await api('run/'+started.id);log(state.logs.join('\n')||'Queued…')}while(state.status==='queued'||state.status==='running');
+  if(state.status==='failed')throw Error(state.error||'Generation failed');
+  await load();const next=files.find(f=>!old.has(f.path)&&f.path.startsWith(job==='write'?'manuscript/':'reports/'));
+  if(next&&!changed())await openFile(next.path)
  }catch(e){error(e);await load().catch(error)}
  finally{busy=false;$('write').disabled=$('report').disabled=$('audit').disabled=$('add').disabled=false}
 }
