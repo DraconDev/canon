@@ -141,6 +141,10 @@ async fn review(m: &Model, s: &[Source], target: &str) -> Result<(String, bool)>
     for i in 0..2 {
         let raw = match m.ask(s, &task, true).await {
             Ok(raw) => raw,
+            Err(e) if i == 0 => {
+                task += &format!(" Retry with only one concise conflict or evidence item and valid JSON. Previous review error: {e}");
+                continue;
+            }
             Err(e) if env::var_os("CANON_REVIEW_FALLBACK").is_some() => {
                 return fallback_review(s, target, &e.to_string());
             }
