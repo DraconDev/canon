@@ -2,7 +2,7 @@ use crate::{Job, engine, project};
 use anyhow::{Context, Result, ensure};
 use axum::{
     Router,
-    extract::{Json, Query, State},
+    extract::{Json, Path as AxumPath, Query, State},
     http::StatusCode,
     response::{Html, IntoResponse},
     routing::{get, post},
@@ -128,6 +128,8 @@ fn router(root: PathBuf, address: String) -> Router {
         .route("/api/save", post(save))
         .route("/api/write", post(write))
         .route("/api/report", post(report))
+        .route("/api/run", post(start_run))
+        .route("/api/run/{id}", get(run_status))
         .route("/api/audit", post(audit))
         .route_layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -444,6 +446,138 @@ async fn write(
         .map_err(|error| ApiRejection::from(anyhow::anyhow!(error)))?
         .map_err(ApiRejection::from)?;
     Ok(Json(serde_json::json!({ "ok": true, "logs": logs })))
+}
+
+#[derive(Deserialize)]
+struct RunRequest {
+    kind: String,
+    task: String,
+    #[serde(default = "one")]
+    chapters: usize,
+}
+#[derive(Serialize, Deserialize, Clone)]
+struct RunRecord {
+    id: String,
+    kind: String,
+    task: String,
+    status: String,
+    logs: Vec<String>,
+    output: Option<String>,
+    error: Option<String>,
+}
+fn run_path(root: &Path, id: &str) -> Result<PathBuf> {
+    ensure!(
+        id.len() <= 80 && id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-'),
+        "Invalid run ID"
+    );
+    Ok(root.join(".canon").join("runs").join(format!("{id}.json")))
+}
+fn write_run(root: &Path, run: &RunRecord) -> Result<()> {
+    let path = run_path(root, &run.id)?;
+    fs::create_dir_all(path.parent().context("Missing run directory")?)?;
+    project::replace(&path, &serde_json::to_string_pretty(run)?)?;
+    Ok(())
+}
+async fn start_run(
+    axum::Extension(state): axum::Extension<AppState>,
+    Json(request): Json<RunRequest>,
+) -> Result<impl IntoResponse, ApiRejection> {
+    ensure!(
+        matches!(request.kind.as_str(), "write" | "report" | "audit"),
+        "Unknown run type"
+    );
+    ensure!(
+        (1..=12).contains(&request.chapters),
+        "Chapters must be between 1 and 12"
+    );
+    let id = format!(
+        "{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_millis()
+    );
+    let initial = RunRecord {
+        id: id.clone(),
+        kind: request.kind.clone(),
+        task: request.task.clone(),
+        status: "queued".into(),
+        logs: Vec::new(),
+        output: None,
+        error: None,
+    };
+    write_run(&state.root, &initial)?;
+    let root = (*state.root).clone();
+    tokio::spawn(async move {
+        let (sender, mut receiver) = mpsc::unbounded_channel();
+        let mut record = initial;
+        record.status = "running".into();
+        let _ = write_run(&root, &record);
+        let job = match record.kind.as_str() {
+            "write" => Some(Job::Write {
+                chapters: request.chapters,
+                task: record.task.clone(),
+            }),
+            "audit" => Some(Job::Audit),
+            _ => None,
+        };
+        let worker = if let Some(job) = job {
+            Some(tokio::spawn(engine::execute(
+                root.clone(),
+                job,
+                sender.clone(),
+            )))
+        } else {
+            None
+        };
+        let report_worker = if record.kind == "report" {
+            let task = record.task.clone();
+            Some(tokio::spawn(engine::generate_report(
+                root.clone(),
+                task,
+                sender,
+            )))
+        } else {
+            drop(sender);
+            None
+        };
+        while let Some(line) = receiver.recv().await {
+            record.logs.push(line);
+            let _ = write_run(&root, &record);
+        }
+        let result = if let Some(worker) = worker {
+            worker
+                .await
+                .map_err(|error| anyhow::anyhow!(error))
+                .and_then(|result| result)
+        } else if let Some(worker) = report_worker {
+            worker
+                .await
+                .map_err(|error| anyhow::anyhow!(error))
+                .and_then(|result| result.map(|_| ()))
+        } else {
+            Ok(())
+        };
+        match result {
+            Ok(()) => {
+                record.status = "completed".into();
+            }
+            Err(error) => {
+                record.status = "failed".into();
+                record.error = Some(format!("{error:#}"));
+            }
+        }
+        let _ = write_run(&root, &record);
+    });
+    Ok(Json(serde_json::json!({"id":id,"status":"queued"})))
+}
+async fn run_status(
+    axum::Extension(state): axum::Extension<AppState>,
+    AxumPath(id): AxumPath<String>,
+) -> Result<impl IntoResponse, ApiRejection> {
+    let path = run_path(&state.root, &id)?;
+    let text = fs::read_to_string(path).context("Run not found")?;
+    Ok(Json(serde_json::from_str::<RunRecord>(&text)?))
 }
 
 async fn report(
