@@ -252,7 +252,8 @@ async function openFile(path){
  heading.hidden=!match;
  heading.value=initialTitle=match?(/^\d+$/.test(match[1])?'Chapter '+match[1]:match[1]):'';
  editor.value=raw.slice(prefix.length);original=text();
- editor.readOnly=true;
+ editor.readOnly=true;heading.readOnly=true;
+ $('artifactLabel').textContent=path.startsWith('reports/')?'Source-grounded report':path.startsWith('manuscript/')?'Generated chapter':'Project context';
  editor.scrollTop=0;document.title=project.title+' · Canon';
  main.classList.remove('tools','menu');update();render();
  $('files').querySelector('.active')?.scrollIntoView({block:'nearest'})
