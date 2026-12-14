@@ -63,6 +63,22 @@ Generation runs are durable. Each run gets an ID, progress log, terminal status,
 
 The browser workspace is generation-first. Use the Generation studio for chapters, source-grounded reports, and continuity audits, then review the resulting artifacts in place. Chapters and reports are presented as read-only outputs so the workflow stays focused on producing and checking long documents. Reading works offline. Writing and auditing send the full project to Savant using `SUBQ_API_KEY` or `~/.config/subq/key`. The service uses its own environment.
 
+### CLI plus browser workflow
+
+Use the terminal as the automation surface and keep the browser open as the review surface. Both point at the same project directory.
+
+```bash
+# Terminal 1 · browser view
+canon -p examples/tide-ledger
+
+# Terminal 2 · automated generation
+canon -p examples/tide-ledger write --chapters 1 --task "Continue the current arc"
+canon -p examples/tide-ledger audit
+canon generate --sources examples/records --output /tmp/policy-report.md
+```
+
+The browser polls the project every few seconds. New chapters, reports, word counts, and audit results appear without restarting the page. The CLI remains suitable for scripts and scheduled runs, while the browser remains the place to inspect generated artifacts.
+
 ### Automation
 
 ```bash
