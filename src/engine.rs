@@ -154,7 +154,7 @@ async fn review(m: &Model, s: &[Source], target: &str) -> Result<(String, bool)>
                 }
                 return fallback_review(s, target, &e.to_string());
             }
-            Err(e) => return Err(e.into()),
+            Err(e) => return Err(e),
         };
         let checked = r.report(s).and_then(|mut report| {
             if target.starts_with("new draft ") {
