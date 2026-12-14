@@ -127,6 +127,7 @@ fn router(root: PathBuf, address: String) -> Router {
         .route("/api/file", get(file))
         .route("/api/save", post(save))
         .route("/api/write", post(write))
+        .route("/api/report", post(report))
         .route("/api/audit", post(audit))
         .route_layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -443,6 +444,25 @@ async fn write(
         .map_err(|error| ApiRejection::from(anyhow::anyhow!(error)))?
         .map_err(ApiRejection::from)?;
     Ok(Json(serde_json::json!({ "ok": true, "logs": logs })))
+}
+
+async fn report(
+    axum::Extension(state): axum::Extension<AppState>,
+    Json(request): Json<WriteRequest>,
+) -> Result<impl IntoResponse, ApiRejection> {
+    let (sender, mut receiver) = mpsc::unbounded_channel();
+    let root = (*state.root).clone();
+    let worker =
+        tokio::spawn(async move { engine::generate_report(root, request.task, sender).await });
+    let mut logs = Vec::new();
+    while let Some(line) = receiver.recv().await {
+        logs.push(line);
+    }
+    let path = worker
+        .await
+        .map_err(|error| ApiRejection::from(anyhow::anyhow!(error)))?
+        .map_err(ApiRejection::from)?;
+    Ok(Json(serde_json::json!({"ok":true,"path":path,"logs":logs})))
 }
 
 async fn audit(
