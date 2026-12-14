@@ -482,19 +482,20 @@ async fn start_run(
     axum::Extension(state): axum::Extension<AppState>,
     Json(request): Json<RunRequest>,
 ) -> Result<impl IntoResponse, ApiRejection> {
-    ensure!(
-        matches!(request.kind.as_str(), "write" | "report" | "audit"),
-        "Unknown run type"
-    );
-    ensure!(
-        (1..=12).contains(&request.chapters),
-        "Chapters must be between 1 and 12"
-    );
+    if !matches!(request.kind.as_str(), "write" | "report" | "audit") {
+        return Err(ApiRejection(anyhow::anyhow!("Unknown run type")));
+    }
+    if !(1..=12).contains(&request.chapters) {
+        return Err(ApiRejection(anyhow::anyhow!(
+            "Chapters must be between 1 and 12"
+        )));
+    }
     let id = format!(
         "{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)?
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|error| ApiRejection(anyhow::Error::from(error)))?
             .as_millis()
     );
     let initial = RunRecord {
@@ -521,15 +522,8 @@ async fn start_run(
             "audit" => Some(Job::Audit),
             _ => None,
         };
-        let worker = if let Some(job) = job {
-            Some(tokio::spawn(engine::execute(
-                root.clone(),
-                job,
-                sender.clone(),
-            )))
-        } else {
-            None
-        };
+        let worker =
+            job.map(|job| tokio::spawn(engine::execute(root.clone(), job, sender.clone())));
         let report_worker = if record.kind == "report" {
             let task = record.task.clone();
             Some(tokio::spawn(engine::generate_report(
@@ -577,7 +571,9 @@ async fn run_status(
 ) -> Result<impl IntoResponse, ApiRejection> {
     let path = run_path(&state.root, &id)?;
     let text = fs::read_to_string(path).context("Run not found")?;
-    Ok(Json(serde_json::from_str::<RunRecord>(&text)?))
+    Ok(Json(serde_json::from_str::<RunRecord>(&text).map_err(
+        |error| ApiRejection(anyhow::Error::from(error)),
+    )?))
 }
 
 async fn report(
