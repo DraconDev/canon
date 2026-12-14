@@ -144,12 +144,12 @@ main.focus nav,main.focus aside{display:none}
 </article>
 <aside>
 <section>
-<h2 class="flex" data-icon="spark">Writing studio</h2>
+<h2 class="flex" data-icon="spark">Generator studio</h2>
 <label for="task">Writing direction</label>
 <textarea id="task" placeholder="Describe the next scene, a turning point, or a thread to pick up…"></textarea>
 <div class="row" style="margin-top:16px"><span style="font-size:13px">Chapters to draft</span><div class="stepper"><button id="less" aria-label="Fewer chapters">−</button><output id="amount">1</output><button id="more" aria-label="More chapters">+</button></div></div>
-<button class="primary" id="write" data-icon="pen">Draft next chapter</button>
-<button class="outline" id="audit" data-icon="checklist">Check continuity</button>
+<button class="primary" id="write" data-icon="pen">Generate next chapter</button>
+<button class="primary" id="report" data-icon="notebook">Generate report</button><button class="outline" id="audit" data-icon="checklist">Check continuity</button>
 <div id="log" role="status"></div>
 </section>
 <section id="brief">
@@ -298,11 +298,11 @@ async function run(job){
 function step(n){
  amount=Math.max(1,Math.min(12,n));$('amount').textContent=amount;
  $('less').disabled=amount===1;$('more').disabled=amount===12;
- $('write').innerHTML=icon('pen')+(amount===1?'Draft next chapter':'Draft '+amount+' chapters')
+ $('write').innerHTML=icon('pen')+(amount===1?'Generate next chapter':'Draft '+amount+' chapters')
 }
 step(1);
 $('less').onclick=()=>step(amount-1);$('more').onclick=()=>step(amount+1);
-$('write').onclick=()=>run('write');$('audit').onclick=()=>run('audit');
+$('write').onclick=()=>run('write');$('report').onclick=()=>run('report');$('audit').onclick=()=>run('audit');
 for(const tab of ['chapters','sources'])$(tab).onclick=()=>{kind=tab;render()};
 const form=$('form'),dialog=$('dialog');
 let mode;

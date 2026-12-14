@@ -120,6 +120,23 @@ fn report_path(root: &Path, name: &str) -> PathBuf {
         .find(|p| !p.exists())
         .unwrap()
 }
+pub async fn generate_report(root: PathBuf, task: String, log: Log) -> Result<PathBuf> {
+    let sources = sources(&root, true)?;
+    let _ = log.send(stats(&sources));
+    let model = Model::new(log.clone())?;
+    let prompt = format!(
+        "Produce a detailed, source-grounded Markdown report from the complete project context. Preserve important exceptions, connect evidence across files, and cite source paths inline. Do not write fiction or a chapter. Task: {task}"
+    );
+    let report = model.ask(&sources, &prompt, false).await?;
+    let path = (1..)
+        .map(|n| root.join("reports").join(format!("report-{n}.md")))
+        .find(|path| !path.exists())
+        .context("Cannot choose a report output path")?;
+    save(&path, &report)?;
+    let _ = log.send(format!("Saved {}", path.display()));
+    Ok(path)
+}
+
 pub async fn execute(root: PathBuf, job: Job, log: Log) -> Result<()> {
     let say = |v: String| {
         let _ = log.send(v);
