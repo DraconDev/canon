@@ -239,15 +239,15 @@ function render(){
 }
 async function openFile(path){
  if(!clean())return;
- const id=++ticket,prior=text(),file=await api('file?path='+encodeURIComponent(path));
- if(ticket!==id||prior!==text())return;
+ const id=++ticket,file=await api('file?path='+encodeURIComponent(path));
+ if(ticket!==id)return;
  current=path;history.replaceState(null,'','#'+encodeURIComponent(path));
  kind=path.startsWith('manuscript/')?'chapters':'sources';
  const raw=file.text.replace(/\r\n?/g,'\n'),match=kind==='chapters'&&raw.match(/^# ([^\n]+)(?:\n\n?|\n?$)/);
  prefix=match?match[0]:'';
  heading.hidden=!match;
  heading.value=initialTitle=match?(/^\d+$/.test(match[1])?'Chapter '+match[1]:match[1]):'';
- editor.value=raw.slice(prefix.length);original=text();
+ editor.value=raw.slice(prefix.length);
  editor.readOnly=true;heading.readOnly=true;
  $('artifactLabel').textContent=path.startsWith('reports/')?'Source-grounded report':path.startsWith('manuscript/')?'Generated chapter':'Project context';
  editor.scrollTop=0;document.title=project.title+' · Canon';
@@ -278,7 +278,7 @@ async function run(job){
   do{await new Promise(r=>setTimeout(r,500));state=await api('run/'+started.id);log(state.logs.join('\n')||'Queued…')}while(state.status==='queued'||state.status==='running');
   if(state.status==='failed')throw Error(state.error||'Generation failed');
   await load();const next=files.find(f=>!old.has(f.path)&&f.path.startsWith(job==='write'?'manuscript/':'reports/'));
-  if(next&&!changed())await openFile(next.path)
+  if(next)await openFile(next.path)
  }catch(e){error(e);await load().catch(error)}
  finally{busy=false;$('write').disabled=$('report').disabled=$('audit').disabled=false}
 }
