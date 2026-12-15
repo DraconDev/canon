@@ -240,6 +240,12 @@ fn library_dir(root: &Path) -> Result<PathBuf> {
     ensure!(!dir.is_symlink(), "Linked libraries are unavailable");
     Ok(dir)
 }
+fn examples_dir(root: &Path) -> Option<PathBuf> {
+    let canon = root.canonicalize().ok()?;
+    let parent = canon.parent()?;
+    (parent.file_name()?.to_str() == Some("examples") && !parent.is_symlink())
+        .then(|| parent.to_path_buf())
+}
 fn selected(root: &Path, id: &str) -> Result<PathBuf> {
     let path = if id.is_empty() {
         root.to_owned()
@@ -248,7 +254,14 @@ fn selected(root: &Path, id: &str) -> Result<PathBuf> {
             id.len() <= 80 && id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-'),
             "Invalid book ID"
         );
-        let path = library_dir(root)?.join(id);
+        let path = if let Some(slug) = id.strip_prefix("ex-") {
+            ensure!(!slug.is_empty(), "Invalid book ID");
+            examples_dir(root)
+                .context("Unknown book")?
+                .join(slug)
+        } else {
+            library_dir(root)?.join(id)
+        };
         ensure!(path.is_dir() && !path.is_symlink(), "Unknown book");
         path
     };
@@ -275,18 +288,63 @@ async fn select_book(
 fn title(root: &Path) -> Result<String> {
     project::title(root)
 }
+fn book_entry(id: &str, path: &Path) -> Option<serde_json::Value> {
+    let name = title(path).ok()?;
+    let sources = project::sources(path, true).ok()?;
+    let chapters = project::chapters(&sources).count();
+    let words: usize = project::chapters(&sources)
+        .map(|f| f.text.split_whitespace().count())
+        .sum();
+    let vols = project::volumes(path).map(|v| v.len()).unwrap_or(0);
+    let chars: usize = sources.iter().map(|f| f.text.chars().count()).sum();
+    Some(serde_json::json!({
+        "id": id,
+        "title": name,
+        "chapters": chapters,
+        "words": words,
+        "volumes": vols,
+        "tokens": chars.div_ceil(4)
+    }))
+}
 async fn library(State(state): State<AppState>) -> Result<impl IntoResponse, ApiRejection> {
-    let mut books = vec![serde_json::json!({"id":"","title":title(&selected(&state.root,"")?)?})];
+    let current_path = selected(&state.root, "")?;
+    let current_canon = current_path.canonicalize().ok();
+    let mut books = vec![
+        book_entry("", &current_path)
+            .unwrap_or_else(|| serde_json::json!({"id":"","title":title(&current_path).unwrap_or_else(|_| "Untitled".into())})),
+    ];
     let dir = library_dir(&state.root)?;
     if dir.exists() {
         for entry in fs::read_dir(dir).context("Cannot list books")?.flatten() {
             let id = entry.file_name().to_string_lossy().into_owned();
             if let Ok(path) = selected(&state.root, &id)
-                && let Ok(name) = title(&path)
+                && let Some(item) = book_entry(&id, &path)
             {
-                books.push(serde_json::json!({"id":id,"title":name}));
+                books.push(item);
             }
         }
+    }
+    if let Some(ex_dir) = examples_dir(&state.root)
+        && let Ok(entries) = fs::read_dir(ex_dir)
+    {
+        let mut siblings = Vec::new();
+        for entry in entries.flatten() {
+            let slug = entry.file_name().to_string_lossy().into_owned();
+            let id = format!("ex-{slug}");
+            if let Ok(path) = selected(&state.root, &id)
+                && path.canonicalize().ok() != current_canon
+                && let Some(item) = book_entry(&id, &path)
+            {
+                siblings.push(item);
+            }
+        }
+        siblings.sort_by(|a, b| {
+            b["tokens"]
+                .as_u64()
+                .cmp(&a["tokens"].as_u64())
+                .then_with(|| a["title"].as_str().cmp(&b["title"].as_str()))
+        });
+        books.extend(siblings);
     }
     Ok(Json(books))
 }
@@ -439,6 +497,32 @@ fn report_sort_key(path: &str) -> Option<(usize, usize)> {
     Some((chapter.parse().ok()?, index.parse().ok()?))
 }
 
+fn report_meta(text: &str) -> (String, &'static str) {
+    if text.contains("Model review fallback enabled") {
+        return ("Fallback".into(), "fallback");
+    }
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        if let Some((num, _)) = trimmed.split_once(" possible conflicts")
+            && let Ok(n) = num.trim().parse::<usize>()
+        {
+            if n == 0 {
+                return ("0 conflicts".into(), "ok");
+            }
+            let label = if n == 1 {
+                "1 conflict".into()
+            } else {
+                format!("{n} conflicts")
+            };
+            return (label, "conflict");
+        }
+        break;
+    }
+    ("Report".into(), "report")
+}
 fn file_sort_key(path: &str) -> (u8, usize, usize, &str) {
     if path.starts_with("reports/") {
         if let Some((chapter, index)) = report_sort_key(path) {
@@ -488,10 +572,13 @@ async fn files(
                 } else {
                     ""
                 };
+                let (badge, badge_kind) = report_meta(&text);
                 entries.push(serde_json::json!({
                     "path": format!("reports/{}", entry.file_name().to_string_lossy()),
                     "chars": text.chars().count(),
                     "heading": heading,
+                    "badge": badge,
+                    "badge_kind": badge_kind,
                     "readonly": true
                 }));
             }

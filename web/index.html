@@ -72,7 +72,12 @@ small,footer,.muted,#status{font-size:12px;color:var(--muted)}
 .ctx-panel{padding:12px 18px}
 .ctx-panel .ctx-card{margin:8px 0 0}
 #files button.active .chap-num{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line));background:color-mix(in srgb,var(--accent) 10%,transparent)}
-.tag{margin-left:auto;font-size:10.5px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px;flex:none}
+.tag{margin-left:auto;font:500 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em;text-transform:uppercase;color:var(--muted);background:var(--field);border-radius:5px;padding:3px 6px;flex:none}
+.tag.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.tag.conflict{color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.tag.fallback{color:var(--muted);opacity:.85}
+#contextTabBar{padding:8px 10px 4px;border-bottom:1px solid var(--line)}
+#contextTabBar .ctx-card{margin:0}
 .navfoot{padding:12px 16px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px}
 aside .outline,aside .primary{width:100%;padding:10px 12px}
 article{display:flex;flex-direction:column;min-height:0;min-width:0;background:radial-gradient(ellipse at 50% -18%,color-mix(in srgb,var(--soft) 34%,transparent),transparent 46%)}
@@ -142,8 +147,10 @@ textarea{resize:vertical}
 section p{font-size:12.5px;line-height:1.55;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
 #brief b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:10px;font-weight:600}
 #brief p{color:var(--body);font-size:12.5px}
-.engine{margin-top:auto;display:flex;gap:9px;padding:12px 18px;color:var(--muted);align-items:center;font-size:11px;letter-spacing:.05em;text-transform:uppercase}
-.dot{width:7px;height:7px;background:var(--ok);border-radius:50%}
+.engine-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:var(--field);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.engine-pill i{width:6px;height:6px;background:var(--ok);border-radius:50%}
+.book-item{justify-content:space-between!important;align-items:center;gap:10px}
+.book-meta{display:block;font-size:11.5px;color:var(--muted);font-weight:400;margin-top:2px}
 dialog{width:min(440px,92vw);background:var(--side);border:1px solid var(--line);border-radius:14px;padding:24px;color:var(--fg);box-shadow:0 22px 86px #0006}
 dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 dialog h2{font-size:20px}
@@ -174,17 +181,18 @@ main.focus nav,main.focus aside{display:none}
 <nav>
 <div class="flex book">
 <svg id="cover" viewBox="0 0 56 78" aria-hidden="true">
-<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#483341"/><stop offset="1" stop-color="#ff9c65"/></linearGradient></defs>
-<path fill="url(#sky)" d="M0 0H56V78H0z"/><circle cx="34" cy="30" r="15" fill="#ffd095"/>
-<path fill="#70444a" d="M0 32L10 24L23 36L34 39L47 27L56 32V64H0Z"/>
-<path fill="#393744" d="M0 30L12 36L20 34L36 44L56 32V78H0Z"/>
-<path fill="#e59369" d="M0 45H56V78H0Z"/><path fill="#212935" d="M0 42L15 44L26 50H0ZM56 46L25 51H56ZM0 56L38 59L56 56V78H0Z"/>
-<path fill="#f5b076" d="M13 61H43L21 63ZM18 66H33L27 67Z"/>
-<path fill="#181c27" d="M29 51V33L39 48H30V51H40L36 54H24L21 51Z"/><path fill="#fff" opacity=".12" d="M3 0H5V78H3Z"/>
+<defs><linearGradient id="cloth" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2b2122"/><stop offset="1" stop-color="#171920"/></linearGradient></defs>
+<rect width="56" height="78" rx="4" fill="url(#cloth)"/>
+<rect x="0" y="0" width="6" height="78" fill="#ffffff14"/>
+<rect x="8" y="6" width="42" height="66" rx="2" fill="none" stroke="#ffab87" stroke-opacity=".45" stroke-width="1"/>
+<line x1="16" y1="22" x2="42" y2="22" stroke="#ffab87" stroke-opacity=".35" stroke-width="1"/>
+<text id="coverMono" x="29" y="43" text-anchor="middle" fill="#ffab87" font-family="Georgia,serif" font-size="16" font-weight="700">C</text>
+<text id="coverVol" x="29" y="59" text-anchor="middle" fill="#9b9ca5" font-family="Inter,sans-serif" font-size="7" letter-spacing="1.2">CANON</text>
 </svg>
 <div><strong id="bookName"></strong><small id="author"></small><small id="totals"></small></div>
 </div>
 <div class="tabs"><button id="chapters" data-icon="book">Chapters</button><button id="context" data-icon="list">Context</button><button id="reports" data-icon="checklist">Reports</button></div>
+<div id="contextTabBar" hidden></div>
 <div id="files"></div><div class="navfoot"><small id="navMeta">Full-context corpus</small></div>
 </nav>
 <article>
@@ -206,7 +214,7 @@ main.focus nav,main.focus aside{display:none}
 </article>
 <aside>
 <section>
-<h2 class="flex" data-icon="spark">Generator studio</h2>
+<div class="row"><h2 class="flex" data-icon="spark">Generator studio</h2><span class="engine-pill"><i></i>Savant 1.4</span></div>
 <p>Generate long-form chapters or audits from the complete source corpus.</p>
 <label for="task">Generation brief</label>
 <textarea id="task" placeholder="Describe the next scene, a turning point, or the report question…"></textarea>
@@ -227,7 +235,6 @@ main.focus nav,main.focus aside{display:none}
 <div class="row"><h2 class="flex" data-icon="list">Full context</h2><button class="pill-btn" id="inspectContext">Inspect</button></div>
 <div class="ctx-card" id="contextSummary"></div>
 </section>
-<div class="engine"><span class="dot"></span>Savant 1.4<span class="push" id="tokens"></span></div>
 </aside>
 </main>
 <dialog id="dialog"><form id="form">
@@ -463,10 +470,14 @@ function render(){
  for(const tab of ['chapters','context','reports'])$(tab).classList.toggle('active',tab===kind);
  const m=contextMetrics();
  renderContextCard($('contextSummary'),m);
+ const ctb=$('contextTabBar');
  if(kind==='context'){
+  ctb.hidden=false;ctb.replaceChildren();
   const card=document.createElement('div');card.className='ctx-card';
   renderContextCard(card,m);
-  area.append(card);
+  ctb.append(card);
+ }else{
+  ctb.hidden=true;
  }
  let lastVol='', activeVolKey='', lastGroup='';
  const visible=files.filter(f=>kind==='chapters'?isChapter(f):kind==='reports'?isReport(f):isContext(f));
@@ -530,7 +541,11 @@ function render(){
    const tag=document.createElement('span');tag.className='tag';tag.textContent=fmtTok(estTokens(f.chars));b.append(tag);
   }else if(isReport(f)){
    b.classList.add('has-tag');
-   const tag=document.createElement('span');tag.className='tag';tag.textContent='Report';b.append(tag);
+   const tag=document.createElement('span');
+   const bk=f.badge_kind||'report';
+   tag.className='tag'+(bk==='ok'?' ok':bk==='conflict'?' conflict':bk==='fallback'?' fallback':'');
+   tag.textContent=f.badge||'Report';
+   b.append(tag);
   }
   b.onclick=()=>openFile(f.path).catch(error);area.append(b)
  }
@@ -625,7 +640,11 @@ function applyProjectMeta(p){
  $('title').textContent=$('bookName').textContent=p.title;
  $('author').textContent=p.book.author||'Anonymous';
  $('concept').textContent=p.book.concept;$('style').textContent=p.book.style||'No style specified';
- $('tokens').textContent=formatTokens(p.stats);
+ const wordsOnly=p.title.replace(/^(?:The|A|An)\s+/i,'').split(/\s+/).filter(Boolean);
+ const mono=wordsOnly.slice(0,2).map(w=>w[0].toUpperCase()).join('')||'C';
+ $('coverMono').textContent=mono;
+ const vc=p.volumes?.length||0;
+ $('coverVol').textContent=vc?(vc+' VOL'+(vc>1?'S':'')):'CANON';
 }
 async function load(){
  [project,files]=await Promise.all([api('project'),api('files')]);
@@ -741,8 +760,22 @@ $('switch').onclick=async()=>{
  modal('switch');
  try{for(const b of await api('books')){
   if(mode!=='switch')return;
-  const item=document.createElement('button');item.type='button';item.textContent=b.title;
-  if(b.id===bookId)item.insertAdjacentHTML('afterbegin',icon('check'));
+  const item=document.createElement('button');item.type='button';item.className='book-item';
+  const left=document.createElement('span');
+  const name=document.createElement('strong');name.textContent=b.title;name.style.display='block';
+  left.append(name);
+  if(b.chapters!=null){
+   const meta=document.createElement('span');meta.className='book-meta';
+   const parts=[];
+   if(b.volumes>0)parts.push(b.volumes+' vol'+(b.volumes>1?'s':''));
+   parts.push(b.chapters+' ch');
+   parts.push(Number(b.words||0).toLocaleString()+' words');
+   if(b.tokens)parts.push(fmtTok(b.tokens)+' tok');
+   meta.textContent=parts.join(' · ');
+   left.append(meta);
+  }
+  item.append(left);
+  if(b.id===bookId)item.insertAdjacentHTML('beforeend',icon('check'));
   item.onclick=()=>{if(b.id===bookId)dialog.close();else location.href=b.id?'/?book='+encodeURIComponent(b.id):'/'};
   $('library').append(item)
  }}catch(e){$('err').textContent=e.message}
