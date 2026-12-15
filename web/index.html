@@ -147,8 +147,10 @@ textarea{resize:vertical}
 section p{font-size:12.5px;line-height:1.55;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
 #brief b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:10px;font-weight:600}
 #brief p{color:var(--body);font-size:12.5px}
-.engine-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:var(--field);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.engine-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:var(--field);font-size:10.5px;letter-spacing:.03em;color:var(--muted)}
 .engine-pill i{width:6px;height:6px;background:var(--ok);border-radius:50%}
+.engine-pill.off{border-color:color-mix(in srgb,var(--accent) 40%,var(--line));color:var(--accent)}
+.engine-pill.off i{background:var(--accent)}
 .book-item{justify-content:space-between!important;align-items:center;gap:10px}
 .book-meta{display:block;font-size:11.5px;color:var(--muted);font-weight:400;margin-top:2px}
 .home-btn{padding:5px 8px;margin-left:-4px;border-radius:8px;gap:11px}
@@ -225,7 +227,7 @@ main.focus nav,main.focus aside{display:none}
 <div class="hub-stats" id="hubStats"></div>
 </div>
 <div class="flex">
-<span class="engine-pill"><i></i>Savant 1.4</span>
+<span class="engine-pill" id="hubEnginePill"><i></i>Checking AI…</span>
 <button class="primary" id="hubNew" data-icon="plus">New book</button>
 </div>
 </div>
@@ -271,8 +273,8 @@ main.focus nav,main.focus aside{display:none}
 </article>
 <aside>
 <section>
-<div class="row"><h2 class="flex" data-icon="spark">Generator studio</h2><span class="engine-pill"><i></i>Savant 1.4</span></div>
-<p>Generate long-form chapters or audits from the complete source corpus.</p>
+<div class="row"><h2 class="flex" data-icon="spark">Automation</h2><span class="engine-pill" id="enginePill"><i></i>Checking AI…</span></div>
+<p>Run automated chapter drafting, source reports, and audits across the full corpus.</p>
 <label for="task">Generation brief</label>
 <textarea id="task" placeholder="Describe the next scene, a turning point, or the report question…"></textarea>
 <div class="row" style="margin-top:14px"><span style="font-size:13px">Chapters to draft</span><div class="stepper"><button id="less" aria-label="Fewer chapters">−</button><output id="amount">1</output><button id="more" aria-label="More chapters">+</button></div></div>
@@ -711,6 +713,15 @@ function applyProjectMeta(p){
  $('coverMono').textContent=monogram(p.title);
  const vc=p.volumes?.length||0;
  $('coverVol').textContent=vc?(vc+' VOL'+(vc>1?'S':'')):'CANON';
+ const eng=p.engine;
+ if(eng){
+  for(const pill of [$('enginePill'),$('hubEnginePill')]){
+   if(!pill)continue;
+   pill.classList.toggle('off',!eng.ready);
+   pill.innerHTML='<i></i>'+esc(eng.ready?eng.model:'No API key');
+   pill.title=eng.ready?('Selected model: '+eng.model+' (key via '+eng.source+')'):'Set SUBQ_API_KEY or ~/.config/subq/key to enable '+eng.model;
+  }
+ }
 }
 let hubSelectedId='';
 async function openHub(pushHash=true){
