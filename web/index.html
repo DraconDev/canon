@@ -270,8 +270,20 @@ function inlineMd(s){
 function splitTableRow(line){
  let s=line.trim();
  if(s.startsWith('|'))s=s.slice(1);
- if(s.endsWith('|'))s=s.slice(0,-1);
- return s.split('|').map(c=>c.trim());
+ if(s.endsWith('|')){
+  let bs=0;
+  for(let j=s.length-2;j>=0&&s[j]==='\\';j--)bs++;
+  if(bs%2===0)s=s.slice(0,-1);
+ }
+ const cells=[];
+ let cur='';
+ for(let i=0;i<s.length;i++){
+  if(s[i]==='\\'&&i+1<s.length&&(s[i+1]==='|'||s[i+1]==='\\')){cur+=s[i+1]==='|'?'|':'\\\\';i++}
+  else if(s[i]==='|'){cells.push(cur.trim());cur=''}
+  else{cur+=s[i]}
+ }
+ cells.push(cur.trim());
+ return cells;
 }
 function isTableSep(line){
  if(!line.includes('|'))return false;
@@ -393,7 +405,8 @@ function render(){
    badge.className='chap-num';badge.textContent=numMatch[1].padStart(2,'0');
    b.append(badge);
    const rawTitle=(f.heading&&!/^\d+$/.test(f.heading))?f.heading:'Chapter '+numMatch[1];
-   span.textContent=rawTitle.replace(/^Chapter\s+(?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve|Thirteen|Fourteen|Fifteen|Sixteen|Seventeen|Eighteen|Nineteen|Twenty|[IVXLCDM]+|\d+)\s*[:\-—–]\s*/i,'');
+   const stripped=rawTitle.replace(/^Chapter\s+(?:(?:Twenty|Thirty|Forty|Fifty|Sixty|Seventy|Eighty|Ninety)(?:[- ](?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine))?|One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve|Thirteen|Fourteen|Fifteen|Sixteen|Seventeen|Eighteen|Nineteen|[IVXLCDM]+|\d+)(?:\s*[:.\-–—]\s*|\s+)/i,'');
+   span.textContent=stripped||rawTitle;
   }else{
    b.innerHTML=icon(f.path.startsWith('reports/')?'checklist':f.path.startsWith('bible/')?'notebook':'folder');
    span.textContent=f.path.replace(/^(?:documents|reports|bible)\//,'');
