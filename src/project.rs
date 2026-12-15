@@ -166,7 +166,7 @@ pub fn sources(root: &Path, project: bool) -> Result<Sources> {
         book(root)?;
         out.push(Source {
             path: "canon.toml".into(),
-            text: fs::read_to_string(root.join("canon.toml"))?,
+            text: read_canon_toml(root)?,
         });
         for d in ["bible", "documents", "manuscript"] {
             collect(root, &root.join(d), &mut out)?;
@@ -187,6 +187,24 @@ pub fn chapters(s: &[Source]) -> impl Iterator<Item = &Source> {
 pub fn chapter(n: usize) -> PathBuf {
     format!("manuscript/{n:04}.md").into()
 }
+pub fn chapter_number(path: &str) -> Option<usize> {
+    let name = path.strip_prefix("manuscript/")?;
+    if name.contains('/') {
+        return None;
+    }
+    let stem = name.strip_suffix(".md")?;
+    if stem.is_empty() || !stem.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    stem.parse::<usize>().ok().filter(|&n| n >= 1)
+}
+pub fn next_chapter_number(s: &[Source]) -> usize {
+    chapters(s)
+        .filter_map(|f| chapter_number(&f.path))
+        .max()
+        .map(|m| m + 1)
+        .unwrap_or_else(|| chapters(s).count() + 1)
+}
 pub fn stats(s: &[Source]) -> String {
     let chars: usize = s.iter().map(|f| f.text.chars().count()).sum();
     format!(
@@ -198,7 +216,141 @@ pub fn stats(s: &[Source]) -> String {
 }
 pub fn compile(root: &Path, path: &Path) -> Result<()> {
     let s = sources(root, true)?;
-    let parts: Vec<_> = chapters(&s).map(|f| f.text.trim()).collect();
-    ensure!(!parts.is_empty(), "No chapters yet");
+    let chs: Vec<_> = chapters(&s).collect();
+    ensure!(!chs.is_empty(), "No chapters yet");
+    let vols = volumes(root)?;
+    if vols.is_empty() {
+        let parts: Vec<_> = chs.iter().map(|f| f.text.trim()).collect();
+        return save(path, &parts.join("\n\n"));
+    }
+    let mut emitted_vol = vec![false; vols.len()];
+    let mut parts: Vec<String> = Vec::new();
+    for ch in chs {
+        if let Some(n) = chapter_number(&ch.path)
+            && let Some((idx, vol)) = vols
+                .iter()
+                .enumerate()
+                .find(|(_, v)| n >= v.start_chapter && v.end_chapter.is_none_or(|e| n <= e))
+            && !emitted_vol[idx]
+        {
+            emitted_vol[idx] = true;
+            parts.push(format!("# {}", vol.title.trim()));
+            if !vol.subtitle.trim().is_empty() {
+                parts.push(format!("_{}_", vol.subtitle.trim()));
+            }
+        }
+        parts.push(ch.text.trim().to_string());
+    }
     save(path, &parts.join("\n\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chapter_numbering_and_next() {
+        assert_eq!(chapter_number("manuscript/0001.md"), Some(1));
+        assert_eq!(chapter_number("manuscript/0011.md"), Some(11));
+        assert_eq!(chapter_number("manuscript/notes.md"), None);
+        assert_eq!(chapter_number("bible/0001.md"), None);
+
+        let sparse = vec![
+            Source {
+                path: "manuscript/0001.md".into(),
+                text: "a".into(),
+            },
+            Source {
+                path: "manuscript/0003.md".into(),
+                text: "b".into(),
+            },
+        ];
+        assert_eq!(next_chapter_number(&sparse), 4);
+
+        let unnumbered = vec![Source {
+            path: "manuscript/prologue.md".into(),
+            text: "p".into(),
+        }];
+        assert_eq!(next_chapter_number(&unnumbered), 2);
+    }
+
+    #[test]
+    fn volumes_validation_rules() {
+        let dir = tempfile::tempdir().unwrap();
+        let write_toml = |body: &str| fs::write(dir.path().join("canon.toml"), body).unwrap();
+
+        write_toml(
+            r#"
+author = "A"
+concept = "C. D."
+style = "S"
+
+[[volumes]]
+title = "Vol I"
+start_chapter = 1
+end_chapter = 10
+
+[[volumes]]
+title = "Vol II"
+subtitle = "More"
+start_chapter = 11
+"#,
+        );
+        let vols = volumes(dir.path()).unwrap();
+        assert_eq!(vols.len(), 2);
+        assert_eq!(vols[1].subtitle, "More");
+        assert_eq!(title(dir.path()).unwrap(), "C");
+
+        // Overlapping
+        write_toml(
+            r#"
+author = "A"
+concept = "C"
+style = "S"
+
+[[volumes]]
+title = "Vol I"
+start_chapter = 1
+end_chapter = 5
+
+[[volumes]]
+title = "Vol II"
+start_chapter = 5
+end_chapter = 10
+"#,
+        );
+        assert!(volumes(dir.path()).is_err());
+
+        // Open-ended before final
+        write_toml(
+            r#"
+author = "A"
+concept = "C"
+style = "S"
+
+[[volumes]]
+title = "Vol I"
+start_chapter = 1
+
+[[volumes]]
+title = "Vol II"
+start_chapter = 5
+"#,
+        );
+        assert!(volumes(dir.path()).is_err());
+
+        // Empty title
+        write_toml(
+            r#"
+author = "A"
+concept = "C"
+style = "S"
+
+[[volumes]]
+title = "   "
+start_chapter = 1
+"#,
+        );
+        assert!(volumes(dir.path()).is_err());
+    }
 }
