@@ -10,3 +10,8 @@ end_chapter = 10
 [[volumes]]
 title = "Volume II: The Unrestored Enclosures"
 start_chapter = 11
+end_chapter = 14
+
+[[volumes]]
+title = "Volume III: The Remaining Witnesses"
+start_chapter = 15
