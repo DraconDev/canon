@@ -500,7 +500,8 @@ async fn project_info(
         "title": title(&state.root)?,
         "words":project::chapters(&sources).map(|f|f.text.split_whitespace().count()).sum::<usize>(),
         "stats": project::stats(&sources),
-        "volumes": volumes
+        "volumes": volumes,
+        "engine": crate::model::status()
     })))
 }
 

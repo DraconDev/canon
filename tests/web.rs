@@ -546,6 +546,9 @@ async fn report_badges_and_examples_library_switching() {
         .await
         .unwrap();
     assert_eq!(beta_proj["title"], "Beta");
+    assert_eq!(beta_proj["engine"]["model"], "subq-savant-1.4");
+    assert_eq!(beta_proj["engine"]["ready"], false);
+    assert_eq!(beta_proj["engine"]["source"], "missing");
 
     assert_eq!(
         client
