@@ -9,15 +9,54 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::HashSet,
     fs,
     path::{Path, PathBuf},
     sync::Arc,
 };
-use tokio::sync::mpsc;
+use tokio::sync::{Mutex, mpsc};
 
 #[derive(Clone)]
 struct AppState {
     root: Arc<PathBuf>,
+    active_runs: Arc<Mutex<HashSet<PathBuf>>>,
+}
+
+fn canonical_root(root: &Path) -> PathBuf {
+    fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf())
+}
+
+struct ActiveRunGuard {
+    active_runs: Arc<Mutex<HashSet<PathBuf>>>,
+    key: PathBuf,
+}
+
+impl Drop for ActiveRunGuard {
+    fn drop(&mut self) {
+        if let Ok(mut guard) = self.active_runs.try_lock() {
+            guard.remove(&self.key);
+        } else if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            let active = self.active_runs.clone();
+            let key = self.key.clone();
+            handle.spawn(async move {
+                active.lock().await.remove(&key);
+            });
+        }
+    }
+}
+
+async fn acquire_run_guard(state: &AppState) -> Result<ActiveRunGuard, ApiRejection> {
+    let key = canonical_root(&state.root);
+    let mut active = state.active_runs.lock().await;
+    if !active.insert(key.clone()) {
+        return Err(ApiRejection::conflict(anyhow::anyhow!(
+            "Another run is already in progress for this book"
+        )));
+    }
+    Ok(ActiveRunGuard {
+        active_runs: state.active_runs.clone(),
+        key,
+    })
 }
 
 #[derive(Serialize)]
@@ -117,7 +156,12 @@ fn open_browser(url: &str) -> Result<()> {
 fn router(root: PathBuf, address: String) -> Router {
     let state = AppState {
         root: Arc::new(root),
+        active_runs: Arc::new(Mutex::new(HashSet::new())),
     };
+    router_with_state(state, address)
+}
+
+fn router_with_state(state: AppState, address: String) -> Router {
     Router::new()
         .route("/api/brief", post(brief))
         .route("/api/chapter", post(new_chapter))
@@ -130,6 +174,7 @@ fn router(root: PathBuf, address: String) -> Router {
         .route("/api/write", post(write))
         .route("/api/report", post(report))
         .route("/api/run", post(start_run))
+        .route("/api/runs", get(runs))
         .route("/api/run/{id}", get(run_status))
         .route("/api/audit", post(audit))
         .route_layer(axum::middleware::from_fn_with_state(
@@ -208,19 +253,14 @@ async fn select_book(
         .map(|h| h.to_str().unwrap_or("!"))
         .unwrap_or("");
     let root = Arc::new(selected(&state.root, id)?);
-    req.extensions_mut().insert(AppState { root });
+    req.extensions_mut().insert(AppState {
+        root,
+        active_runs: state.active_runs.clone(),
+    });
     Ok(next.run(req).await)
 }
 fn title(root: &Path) -> Result<String> {
-    let table = fs::read_to_string(root.join("canon.toml"))?.parse::<toml::Table>()?;
-    Ok(table
-        .get("title")
-        .and_then(|v| v.as_str())
-        .or_else(|| table.get("concept")?.as_str()?.split('.').next())
-        .unwrap_or("Untitled")
-        .chars()
-        .take(100)
-        .collect())
+    project::title(root)
 }
 async fn library(State(state): State<AppState>) -> Result<impl IntoResponse, ApiRejection> {
     let mut books = vec![serde_json::json!({"id":"","title":title(&selected(&state.root,"")?)?})];
@@ -310,6 +350,7 @@ async fn create_book(
     )?;
     project::replace(&staged.path().join("canon.toml"), &config)?;
     fs::rename(staged.path(), dir.join(&id)).context("Cannot store book")?;
+    let _ = staged.keep();
     Ok(Json(serde_json::json!({"id":id})))
 }
 async fn brief(
@@ -333,7 +374,7 @@ async fn new_chapter(
     Json(ch): Json<Chapter>,
 ) -> Result<impl IntoResponse, ApiRejection> {
     let sources = project::sources(&state.root, true)?;
-    let n = project::chapters(&sources).count() + 1;
+    let n = project::next_chapter_number(&sources);
     let path = project::chapter(n);
     let title = if ch.title.trim().is_empty() {
         format!("Chapter {n}")
@@ -362,12 +403,39 @@ async fn project_info(
 ) -> Result<impl IntoResponse, ApiRejection> {
     let book = project::book(&state.root).map_err(ApiRejection::from)?;
     let sources = project::sources(&state.root, true).map_err(ApiRejection::from)?;
+    let volumes = project::volumes(&state.root).map_err(ApiRejection::from)?;
     Ok(Json(serde_json::json!({
         "book": book,
         "title": title(&state.root)?,
         "words":project::chapters(&sources).map(|f|f.text.split_whitespace().count()).sum::<usize>(),
-        "stats": project::stats(&sources)
+        "stats": project::stats(&sources),
+        "volumes": volumes
     })))
+}
+
+fn report_sort_key(path: &str) -> Option<(usize, usize)> {
+    let stem = path.strip_prefix("reports/")?.strip_suffix(".md")?;
+    let (chapter, index) = stem.split_once('-')?;
+    if chapter.is_empty()
+        || index.is_empty()
+        || !chapter.bytes().all(|b| b.is_ascii_digit())
+        || !index.bytes().all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    Some((chapter.parse().ok()?, index.parse().ok()?))
+}
+
+fn file_sort_key(path: &str) -> (u8, usize, usize, &str) {
+    if path.starts_with("reports/") {
+        if let Some((chapter, index)) = report_sort_key(path) {
+            (1, chapter, index, path)
+        } else {
+            (2, 0, 0, path)
+        }
+    } else {
+        (0, 0, 0, path)
+    }
 }
 
 async fn files(
@@ -396,15 +464,31 @@ async fn files(
                 })
                 && let Ok(text) = std::fs::read_to_string(&path)
             {
+                let heading = if path
+                    .extension()
+                    .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
+                {
+                    text.lines()
+                        .find(|l| !l.trim().is_empty())
+                        .and_then(|l| l.trim().strip_prefix("# "))
+                        .unwrap_or("")
+                } else {
+                    ""
+                };
                 entries.push(serde_json::json!({
                     "path": format!("reports/{}", entry.file_name().to_string_lossy()),
                     "chars": text.chars().count(),
+                    "heading": heading,
                     "readonly": true
                 }));
             }
         }
     }
-    entries.sort_by(|a, b| a["path"].as_str().cmp(&b["path"].as_str()));
+    entries.sort_by(|a, b| {
+        let pa = a["path"].as_str().unwrap_or("");
+        let pb = b["path"].as_str().unwrap_or("");
+        file_sort_key(pa).cmp(&file_sort_key(pb))
+    });
     Ok(Json(entries))
 }
 
@@ -413,8 +497,8 @@ async fn file(
     Query(query): Query<FileQuery>,
 ) -> Result<impl IntoResponse, ApiRejection> {
     let path = safe_path(&state.root, &query.path).map_err(ApiRejection::from)?;
-    let text =
-        std::fs::read_to_string(path).map_err(|error| ApiRejection(anyhow::Error::from(error)))?;
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| ApiRejection::from(anyhow::Error::from(error)))?;
     Ok(Json(serde_json::json!({
         "path": query.path,
         "text": text
@@ -427,7 +511,7 @@ async fn save(
 ) -> Result<impl IntoResponse, ApiRejection> {
     let path = safe_path(&state.root, &request.path).map_err(ApiRejection::from)?;
     if !path.exists() || request.path == "canon.toml" || request.path.starts_with("reports/") {
-        return Err(ApiRejection(anyhow::anyhow!(
+        return Err(ApiRejection::from(anyhow::anyhow!(
             "Only existing manuscript, bible, and document files can be edited"
         )));
     }
@@ -440,10 +524,11 @@ async fn write(
     Json(request): Json<WriteRequest>,
 ) -> Result<impl IntoResponse, ApiRejection> {
     if !(1..=12).contains(&request.chapters) {
-        return Err(ApiRejection(anyhow::anyhow!(
+        return Err(ApiRejection::from(anyhow::anyhow!(
             "Chapters must be between 1 and 12"
         )));
     }
+    let _guard = acquire_run_guard(&state).await?;
     let (sender, mut receiver) = mpsc::unbounded_channel();
     let root = (*state.root).clone();
     let worker = tokio::spawn(async move {
@@ -484,6 +569,71 @@ struct RunRecord {
     logs: Vec<String>,
     output: Option<String>,
     error: Option<String>,
+    #[serde(default)]
+    pid: u32,
+    #[serde(default)]
+    created_at: u64,
+    #[serde(default)]
+    updated_at: u64,
+}
+fn now_millis() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis().min(u64::MAX as u128) as u64)
+        .unwrap_or(0)
+}
+fn normalize_output_path(root: &Path, path: PathBuf) -> Option<String> {
+    let rel_path = path
+        .strip_prefix(root)
+        .ok()
+        .or_else(|| {
+            let canon = canonical_root(root);
+            path.strip_prefix(&canon).ok()
+        })
+        .unwrap_or(&path);
+    let rel = rel_path
+        .to_string_lossy()
+        .replace(std::path::MAIN_SEPARATOR, "/");
+    safe_path(root, &rel).ok().map(|_| rel)
+}
+fn reconcile_run_with_active(root: &Path, record: &mut RunRecord, is_active: bool) -> bool {
+    if !matches!(record.status.as_str(), "running" | "queued") {
+        return false;
+    }
+    let my_pid = std::process::id();
+    let dead_other_pid = {
+        #[cfg(target_os = "linux")]
+        {
+            record.pid != 0
+                && record.pid != my_pid
+                && !Path::new(&format!("/proc/{}", record.pid)).exists()
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = my_pid;
+            false
+        }
+    };
+    let orphaned_same_or_zero = (record.pid == my_pid || record.pid == 0) && !is_active;
+    if dead_other_pid || orphaned_same_or_zero {
+        record.status = "failed".into();
+        record.error = Some("Interrupted by server restart".into());
+        record.updated_at = now_millis();
+        let _ = write_run(root, record);
+        return true;
+    }
+    false
+}
+async fn reconcile_run(state: &AppState, record: &mut RunRecord) -> bool {
+    if !matches!(record.status.as_str(), "running" | "queued") {
+        return false;
+    }
+    let is_active = state
+        .active_runs
+        .lock()
+        .await
+        .contains(&canonical_root(&state.root));
+    reconcile_run_with_active(&state.root, record, is_active)
 }
 fn run_path(root: &Path, id: &str) -> Result<PathBuf> {
     ensure!(
@@ -503,21 +653,26 @@ async fn start_run(
     Json(request): Json<RunRequest>,
 ) -> Result<impl IntoResponse, ApiRejection> {
     if !matches!(request.kind.as_str(), "write" | "report" | "audit") {
-        return Err(ApiRejection(anyhow::anyhow!("Unknown run type")));
+        return Err(ApiRejection::from(anyhow::anyhow!("Unknown run type")));
     }
     if !(1..=12).contains(&request.chapters) {
-        return Err(ApiRejection(anyhow::anyhow!(
+        return Err(ApiRejection::from(anyhow::anyhow!(
             "Chapters must be between 1 and 12"
         )));
     }
-    let id = format!(
-        "{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_err(|error| ApiRejection(anyhow::Error::from(error)))?
-            .as_millis()
-    );
+    let guard = acquire_run_guard(&state).await?;
+    let now = now_millis();
+    let pid = std::process::id();
+    let mut id = format!("{pid}-{now}");
+    if run_path(&state.root, &id).is_ok_and(|p| p.exists()) {
+        for seq in 1..1000u32 {
+            let candidate = format!("{pid}-{now}-{seq}");
+            if run_path(&state.root, &candidate).is_ok_and(|p| !p.exists()) {
+                id = candidate;
+                break;
+            }
+        }
+    }
     let initial = RunRecord {
         id: id.clone(),
         kind: request.kind.clone(),
@@ -526,13 +681,18 @@ async fn start_run(
         logs: Vec::new(),
         output: None,
         error: None,
+        pid,
+        created_at: now,
+        updated_at: now,
     };
     write_run(&state.root, &initial)?;
     let root = (*state.root).clone();
     tokio::spawn(async move {
+        let _guard = guard;
         let (sender, mut receiver) = mpsc::unbounded_channel();
         let mut record = initial;
         record.status = "running".into();
+        record.updated_at = now_millis();
         let _ = write_run(&root, &record);
         let job = match record.kind.as_str() {
             "write" => Some(Job::Write {
@@ -543,7 +703,7 @@ async fn start_run(
             _ => None,
         };
         let worker =
-            job.map(|job| tokio::spawn(engine::execute(root.clone(), job, sender.clone())));
+            job.map(|job| tokio::spawn(engine::execute_run(root.clone(), job, sender.clone())));
         let report_worker = if record.kind == "report" {
             let task = record.task.clone();
             Some(tokio::spawn(engine::generate_report(
@@ -557,6 +717,7 @@ async fn start_run(
         };
         while let Some(line) = receiver.recv().await {
             record.logs.push(line);
+            record.updated_at = now_millis();
             let _ = write_run(&root, &record);
         }
         let result = if let Some(worker) = worker {
@@ -568,19 +729,21 @@ async fn start_run(
             worker
                 .await
                 .map_err(|error| anyhow::anyhow!(error))
-                .and_then(|result| result.map(|_| ()))
+                .and_then(|result| result.map(Some))
         } else {
-            Ok(())
+            Ok(None)
         };
         match result {
-            Ok(()) => {
+            Ok(output) => {
                 record.status = "completed".into();
+                record.output = output.and_then(|p| normalize_output_path(&root, p));
             }
             Err(error) => {
                 record.status = "failed".into();
                 record.error = Some(format!("{error:#}"));
             }
         }
+        record.updated_at = now_millis();
         let _ = write_run(&root, &record);
     });
     Ok(Json(serde_json::json!({"id":id,"status":"queued"})))
@@ -591,15 +754,67 @@ async fn run_status(
 ) -> Result<impl IntoResponse, ApiRejection> {
     let path = run_path(&state.root, &id)?;
     let text = fs::read_to_string(path).context("Run not found")?;
-    Ok(Json(serde_json::from_str::<RunRecord>(&text).map_err(
-        |error| ApiRejection(anyhow::Error::from(error)),
-    )?))
+    let mut record = serde_json::from_str::<RunRecord>(&text)
+        .map_err(|error| ApiRejection::from(anyhow::Error::from(error)))?;
+    reconcile_run(&state, &mut record).await;
+    Ok(Json(record))
+}
+fn run_id_timestamp(id: &str) -> Option<u64> {
+    id.split('-').nth(1)?.parse().ok()
+}
+async fn runs(
+    axum::Extension(state): axum::Extension<AppState>,
+) -> Result<impl IntoResponse, ApiRejection> {
+    let dir = state.root.join(".canon").join("runs");
+    if !dir.exists() {
+        return Ok(Json(Vec::<RunRecord>::new()));
+    }
+    ensure!(!dir.is_symlink(), "Linked runs folder is unavailable");
+    let is_active = state
+        .active_runs
+        .lock()
+        .await
+        .contains(&canonical_root(&state.root));
+    let mut items = Vec::new();
+    for entry in fs::read_dir(&dir).context("Cannot list runs")?.flatten() {
+        let path = entry.path();
+        if !entry.file_type().is_ok_and(|kind| kind.is_file())
+            || path.extension().is_none_or(|ext| ext != "json")
+        {
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(&path) else {
+            continue;
+        };
+        let Ok(mut record) = serde_json::from_str::<RunRecord>(&text) else {
+            continue;
+        };
+        reconcile_run_with_active(&state.root, &mut record, is_active);
+        let mtime = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis().min(u64::MAX as u128) as u64)
+            .unwrap_or(0);
+        items.push((record, mtime));
+    }
+    items.sort_by(|(a, a_mtime), (b, b_mtime)| {
+        let a_ts = a.updated_at.max(a.created_at);
+        let b_ts = b.updated_at.max(b.created_at);
+        let a_id_ts = run_id_timestamp(&a.id).unwrap_or(0);
+        let b_id_ts = run_id_timestamp(&b.id).unwrap_or(0);
+        (b_ts, b_id_ts, *b_mtime, &b.id).cmp(&(a_ts, a_id_ts, *a_mtime, &a.id))
+    });
+    let records: Vec<RunRecord> = items.into_iter().take(20).map(|(r, _)| r).collect();
+    Ok(Json(records))
 }
 
 async fn report(
     axum::Extension(state): axum::Extension<AppState>,
     Json(request): Json<WriteRequest>,
 ) -> Result<impl IntoResponse, ApiRejection> {
+    let _guard = acquire_run_guard(&state).await?;
     let (sender, mut receiver) = mpsc::unbounded_channel();
     let root = (*state.root).clone();
     let worker =
@@ -618,6 +833,7 @@ async fn report(
 async fn audit(
     axum::Extension(state): axum::Extension<AppState>,
 ) -> Result<impl IntoResponse, ApiRejection> {
+    let _guard = acquire_run_guard(&state).await?;
     let (sender, mut receiver) = mpsc::unbounded_channel();
     let root = (*state.root).clone();
     let worker = tokio::spawn(async move { engine::execute(root, Job::Audit, sender).await });
@@ -633,6 +849,7 @@ async fn audit(
 }
 
 fn safe_path(root: &Path, relative: &str) -> Result<PathBuf> {
+    ensure!(!relative.contains('\\'), "Invalid file path");
     let relative_path = Path::new(relative);
     ensure!(
         relative_path
@@ -673,22 +890,93 @@ fn safe_path(root: &Path, relative: &str) -> Result<PathBuf> {
     Ok(path)
 }
 
-struct ApiRejection(anyhow::Error);
+struct ApiRejection(StatusCode, anyhow::Error);
+
+impl ApiRejection {
+    fn conflict(error: anyhow::Error) -> Self {
+        Self(StatusCode::CONFLICT, error)
+    }
+}
 
 impl From<anyhow::Error> for ApiRejection {
     fn from(error: anyhow::Error) -> Self {
-        Self(error)
+        Self(StatusCode::BAD_REQUEST, error)
     }
 }
 
 impl IntoResponse for ApiRejection {
     fn into_response(self) -> axum::response::Response {
         (
-            StatusCode::BAD_REQUEST,
+            self.0,
             Json(ApiError {
-                error: format!("{:#}", self.0),
+                error: format!("{:#}", self.1),
             }),
         )
             .into_response()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn concurrent_run_endpoints_return_409_conflict() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("book");
+        project::init(
+            &root,
+            project::Book {
+                author: "Tester".into(),
+                style: "Crisp".into(),
+                concept: "Lock test".into(),
+            },
+        )
+        .unwrap();
+
+        let active_runs = Arc::new(Mutex::new(HashSet::new()));
+        active_runs.lock().await.insert(canonical_root(&root));
+        let state = AppState {
+            root: Arc::new(root.clone()),
+            active_runs: active_runs.clone(),
+        };
+
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            axum::serve(listener, router_with_state(state, address.to_string())).await
+        });
+        let url = format!("http://{address}");
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+
+        for (route, body) in [
+            (
+                "/api/run",
+                serde_json::json!({"kind": "write", "task": "next", "chapters": 1}),
+            ),
+            (
+                "/api/write",
+                serde_json::json!({"task": "next", "chapters": 1}),
+            ),
+            (
+                "/api/report",
+                serde_json::json!({"task": "summarize", "chapters": 1}),
+            ),
+            ("/api/audit", serde_json::json!({})),
+        ] {
+            let res = client
+                .post(format!("{url}{route}"))
+                .header("x-canon-request", "1")
+                .json(&body)
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(res.status(), StatusCode::CONFLICT, "route {route}");
+        }
+
+        active_runs.lock().await.clear();
+        server.abort();
     }
 }
