@@ -2,6 +2,8 @@
 
 **A standalone Rust auto-writer that keeps the full manuscript in view and checks each new chapter against the originals.**
 
+![Canon full-context studio overview](docs/canon-thumb.png)
+
 On Linux, run `./scripts/workspace install` once, then open **Canon** from the application menu or run `canon`.
 
 Contest entry (SubQ Contextmaxxing, deadline 2026-12-15 11:59pm PT) — targeting **Best Document Intelligence** ($5,000: half cash / half credits), with Grand Prize ($20,000) spectacle eligibility.
