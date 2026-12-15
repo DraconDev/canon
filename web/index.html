@@ -122,6 +122,16 @@ article{display:flex;flex-direction:column;min-height:0;min-width:0;background:r
 .prose hr:after{content:'*   *   *';font:400 14px/1 Georgia,serif;letter-spacing:.35em;opacity:.75}
 .raw-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:13.5px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--body)}
 .empty-state{color:var(--muted);font-size:15px;padding-top:20px}
+.onboard{border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--side) 88%,transparent);padding:26px 28px;margin-top:8px}
+.onboard h3{font:600 13px/1.3 Inter,ui-sans-serif,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);margin:0 0 10px}
+.onboard-lead{font:400 15.5px/1.65 Inter,ui-sans-serif,system-ui,sans-serif;color:var(--body);margin:0 0 18px}
+.onboard-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 18px}
+.onboard-box{border:1px solid var(--line);border-radius:8px;background:var(--field);padding:12px 13px;font:400 12.5px/1.5 Inter,ui-sans-serif,system-ui,sans-serif;color:var(--muted)}
+.onboard-box strong{display:block;font:600 12px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--fg);margin-bottom:4px}
+.onboard-key{border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));background:color-mix(in srgb,var(--soft) 40%,var(--field));border-radius:8px;padding:11px 14px;font:400 12.5px/1.55 Inter,ui-sans-serif,system-ui,sans-serif;color:var(--body);margin:0 0 18px}
+.onboard code{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--accent)}
+.onboard-actions{display:flex;flex-wrap:wrap;gap:10px}
+@media(max-width:760px){.onboard-grid{grid-template-columns:1fr}}
 footer{border-top:1px solid var(--line);height:42px;padding:0 22px;flex:none;gap:14px;background:color-mix(in srgb,var(--side) 65%,var(--bg))}
 footer button{font-size:12px;color:var(--muted);padding:5px 8px}
 .nav-step{display:flex;align-items:center;gap:4px}
@@ -310,10 +320,11 @@ main.focus nav,main.focus aside{display:none}
 <div id="library"></div>
 <label id="nameField">Title<input name="name" maxlength="100"></label>
 <div id="meta">
-<label>Author<input name="author" maxlength="100"></label>
-<label>Premise<textarea name="concept" rows="4"></textarea></label>
-<label>Writing style<textarea name="style" rows="3"></textarea></label>
+<label>Author<input name="author" maxlength="100" placeholder="Optional (defaults to Anonymous)"></label>
+<label>Premise<textarea name="concept" rows="4" placeholder="Core story arc, setting, or document scope…"></textarea></label>
+<label>Writing style<textarea name="style" rows="3" placeholder="POV, tense, tone, target words per chapter…"></textarea></label>
 </div>
+<small id="modalHint" class="muted" style="display:block;margin-top:8px" hidden></small>
 <p id="err"></p>
 <button class="primary" id="submit"></button>
 </form></dialog>
@@ -476,7 +487,7 @@ function setLiveState(active,text){
  $('liveBadge').classList.toggle('busy',active);
  const st=$('status');
  st.classList.toggle('running',active);
- st.innerHTML=active?icon('spark')+' '+(text||'Generating…'):(!current?'':icon('check')+' Ready to review');
+ st.innerHTML=active?icon('spark')+' '+(text||'Generating…'):(current?icon('check')+' Ready to review':icon('spark')+' Ready to draft');
 }
 function volumeForChapter(num){
  const vols=project?.volumes;
@@ -762,9 +773,9 @@ async function openHub(pushHash=true){
    if(ctxFile)await openFile(ctxFile.path);
    else{kind='context';render()}
   }else{
-   const target=current&&files.some(f=>f.path===current)?current:(chapters()[0]?.path||files[0]?.path||'');
+   const target=current&&files.some(f=>f.path===current)?current:(chapters()[0]?.path||'');
    if(target)await openFile(target);
-   else{render();update()}
+   else renderOnboarding();
   }
  };
  const renderInspector=b=>{
@@ -835,6 +846,39 @@ async function openHub(pushHash=true){
  drawRows();
  renderInspector(books.find(b=>b.id===hubSelectedId)||books[0]);
 }
+function renderOnboarding(){
+ current='';currentBody='';returnPath='';
+ $('eyebrow').hidden=false;$('eyebrow').textContent='New project · Ready to batch-draft';
+ heading.hidden=false;heading.textContent=project.title;
+ prose.hidden=false;rawText.hidden=true;
+ const ready=Boolean(project.engine?.ready);
+ const keyHint=ready
+  ? ''
+  : '<div class="onboard-key">Set <code>SUBQ_API_KEY</code> (or save your key to <code>~/.config/subq/key</code>) before drafting with <code>'+(esc(project.engine?.model||'subq-savant-1.4'))+'</code>. Inspecting and compiling work offline.</div>';
+ prose.innerHTML='<div class="onboard">'
+  +'<h3>Project setup</h3>'
+  +'<p class="onboard-lead">'+esc(project.book.concept||'Add your premise, source files, and batch-draft opening chapters.')+'</p>'
+  +'<div class="onboard-grid">'
+  +'<div class="onboard-box"><strong>manuscript/</strong>Generated chapters (<code>0001.md</code>…) saved in sequence and fed forward automatically.</div>'
+  +'<div class="onboard-box"><strong>bible/</strong>Optional outlines, character sheets, or volume guides sent verbatim in every pass.</div>'
+  +'<div class="onboard-box"><strong>documents/</strong>Optional full source texts (reference books, briefs, logs) read without chunking or RAG.</div>'
+  +'</div>'
+  +keyHint
+  +'<div class="onboard-actions">'
+  +'<button type="button" class="primary" id="onboardDraft">'+icon('pen')+'Draft '+amount+(amount===1?' chapter':' chapters')+'</button>'
+  +'<button type="button" class="outline" id="onboardBrief">'+icon('edit')+'Edit brief</button>'
+  +'<button type="button" class="outline" id="onboardCfg">'+icon('list')+'Inspect canon.toml</button>'
+  +'</div>'
+  +'</div>';
+ $('onboardDraft').onclick=()=>run('write');
+ $('onboardBrief').onclick=()=>modal('edit');
+ $('onboardCfg').onclick=()=>openFile('canon.toml').catch(error);
+ $('artifactLabel').textContent='Project setup';
+ $('artifactPath').textContent='canon.toml';
+ $('citeBack').hidden=true;$('pairedLink').hidden=true;
+ document.title=project.title+' · Canon';
+ render();update();
+}
 async function syncRoute(pushHash=false){
  const hash=location.hash.slice(1);
  if(hash==='home'||(!hash&&!bookId)){
@@ -856,9 +900,10 @@ async function syncRoute(pushHash=false){
   return;
  }
  if(!current){
-  const f=chapters()[0]||files[0];
-  if(f)await openFile(f.path);
-  else{prose.innerHTML='<p class="empty-state">Add your first chapter or generate one from the studio.</p>';update()}
+  const chs=chapters();
+  if(chs.length)await openFile(chs[0].path);
+  else if(files.some(f=>f.path.startsWith('documents/')||f.path.startsWith('bible/')))await openFile(files[0].path);
+  else renderOnboarding();
  }
 }
 async function load(){
@@ -957,7 +1002,8 @@ function step(n){
  amount=Math.max(1,Math.min(50,n));$('amount').textContent=amount;
  $('less').disabled=amount===1;$('more').disabled=amount===50;
  for(const b of $('presets').querySelectorAll('button'))b.classList.toggle('active',Number(b.dataset.n)===amount);
- $('write').innerHTML=icon('pen')+(amount===1?'Draft next chapter':'Draft '+amount+' chapters')
+ $('write').innerHTML=icon('pen')+(amount===1?'Draft next chapter':'Draft '+amount+' chapters');
+ const od=$('onboardDraft');if(od)od.innerHTML=icon('pen')+'Draft '+amount+(amount===1?' chapter':' chapters');
 }
 step(5);
 for(const b of $('presets').querySelectorAll('button'))b.onclick=()=>step(Number(b.dataset.n));
@@ -972,6 +1018,10 @@ function modal(m){
  $('modalTitle').textContent={new:'Create a book',edit:'Edit book brief',chapter:'New chapter',switch:'Your books'}[m];
  $('submit').textContent={new:'Create book',edit:'Save brief',chapter:'Add chapter',switch:'New book'}[m];
  $('meta').hidden=m==='chapter'||m==='switch';$('nameField').hidden=m==='switch';
+ const hint=$('modalHint');
+ if(m==='new'){hint.hidden=false;hint.textContent='Creates canon.toml plus manuscript/, bible/, and documents/ folders for full-context batch drafting.'}
+ else if(m==='chapter'){hint.hidden=false;hint.textContent='Adds an empty numbered chapter file in manuscript/ that you can populate or use as context.'}
+ else{hint.hidden=true;hint.textContent=''}
  form.elements.name.required=form.elements.concept.required=!$('meta').hidden;
  form.elements.name.placeholder=m==='chapter'?'Chapter '+(chapters().length+1):'Book title';
  if(m==='edit'){

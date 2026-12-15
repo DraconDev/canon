@@ -80,14 +80,23 @@ async fn main() -> Result<()> {
             author,
             concept,
             style,
-        }) => project::init(
-            &path,
-            Book {
-                author,
-                style,
-                concept,
-            },
-        ),
+        }) => {
+            project::init(
+                &path,
+                Book {
+                    author,
+                    style,
+                    concept,
+                },
+            )?;
+            println!(
+                "Initialized Canon project at {}\nNext: canon -p {}   (or add sources to bible/ and documents/, then run canon -p {} write --chapters 5)",
+                path.display(),
+                path.display(),
+                path.display()
+            );
+            Ok(())
+        }
         Some(Command::Work(job)) => {
             let root = match &job {
                 Job::Generate { sources, .. } => sources.clone(),

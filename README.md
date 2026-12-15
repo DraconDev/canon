@@ -4,9 +4,25 @@
 
 ![Canon full-context studio overview](docs/canon-thumb.png)
 
-On Linux, run `./scripts/workspace install` once, then open **Canon** from the application menu or run `canon` (`cargo r` from this repository).
+Built in pure Rust (`axum` + single-file embedded UI) for long-context document intelligence and multi-volume fiction ([SubQ Contextmaxxing](https://subq.ai/contextmax)).
 
-Built in pure Rust (`axum` + embedded single-file UI) for long-context document intelligence and multi-volume fiction ([SubQ Contextmaxxing](https://subq.ai/contextmax)).
+## Try it in 30 seconds (Linux, macOS, Windows)
+
+```bash
+git clone https://github.com/DraconDev/canon.git
+cd canon
+cargo run
+```
+
+`cargo run` launches the local browser workspace across all five bundled examples (`examples/million-context`, `examples/million-context-1m`, `examples/tide-ledger`, `examples/long-series`, `examples/book`). Reading, inspecting citations, and compiling work completely offline.
+
+To batch-draft new chapters, generate reports, or run audits with `subq-savant-1.4`:
+
+```bash
+export SUBQ_API_KEY="your-key-here"   # or save it to ~/.config/subq/key
+```
+
+Then click **+ New book** in the Library Hub (or run `canon init my-book --concept "..."`) to launch your first project.
 
 ## How it works
 
@@ -43,19 +59,19 @@ Click any `path:line` badge inside a continuity report (for example `documents/t
 
 ## Running Canon
 
-Canon launches a local browser workspace served by Rust. On Linux, install the persistent systemd user service and desktop shortcut:
+Canon launches a local browser workspace served by Rust.
+
+- Run `canon -p PATH` (or `cargo r` from the repository root) to open any initialized project in your browser.
+- Run `canon -p PATH serve --port 3000` to serve at a custom port without opening a tab.
+- **Optional Linux desktop service:** Install a persistent user service (`http://127.0.0.1:43127`, seeded on first run at `~/.local/share/canon/last-crossing`) and application shortcut with:
 
 ```bash
 ./scripts/workspace install
 ./scripts/workspace
 ```
 
-The installer creates a writable copy of the starter example in `~/.local/share/canon/last-crossing` on first use and listens at [http://127.0.0.1:43127](http://127.0.0.1:43127).
-
-- Run `canon -p PATH` (or `cargo r` from the repository root) to open any initialized project directly in your browser.
-- Run `canon -p PATH serve --port 3000` to serve at a custom port without opening a tab.
 - Run `./scripts/workspace stop` to stop the background user service.
-- Reading and inspecting work offline. Generation and continuity auditing call `https://api.subq.ai/v1/chat/completions` (`subq-savant-1.4`) using `SUBQ_API_KEY` or `~/.config/subq/key` (override model with `CANON_MODEL`).
+- Generation and continuity auditing call `https://api.subq.ai/v1/chat/completions` (`subq-savant-1.4`) using `SUBQ_API_KEY` or `~/.config/subq/key` (override model with `CANON_MODEL`).
 
 ### CLI and browser workflow
 
