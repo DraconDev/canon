@@ -406,3 +406,5 @@ Saved examples/million-context/reports/audit-7.md
 Auditing manuscript…
 2550831 input · 16000 output tokens
 2550850 input · 16000 output tokens
+2550850 input · 16000 output tokens
+Error: Incomplete generation ("length")
