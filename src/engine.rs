@@ -9,11 +9,23 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub fn cli_status(root: &Path, message: &str, running: bool, error: Option<&str>) {
+pub fn cli_status(
+    root: &Path,
+    message: &str,
+    running: bool,
+    error: Option<&str>,
+    logs: &[String],
+) {
     let dir = root.join(".canon");
     if fs::create_dir_all(&dir).is_ok() {
-        let value = serde_json::json!({"running":running,"message":message,"error":error});
-        let _ = fs::write(dir.join("cli-status.json"), value.to_string());
+        let value = serde_json::json!({
+            "pid": std::process::id(),
+            "running": running,
+            "message": message,
+            "logs": logs,
+            "error": error,
+        });
+        let _ = replace(&dir.join("cli-status.json"), &value.to_string());
     }
 }
 

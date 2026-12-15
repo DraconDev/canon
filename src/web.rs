@@ -240,10 +240,20 @@ async fn library(State(state): State<AppState>) -> Result<impl IntoResponse, Api
 async fn activity(State(state): State<AppState>) -> Result<impl IntoResponse, ApiRejection> {
     let path = state.root.join(".canon/cli-status.json");
     if !path.exists() {
-        return Ok(Json(serde_json::json!({"running":false,"message":""})));
+        return Ok(Json(
+            serde_json::json!({"running":false,"message":"","logs":[]}),
+        ));
     }
     let body = fs::read_to_string(path).context("Cannot read CLI activity")?;
-    let value: serde_json::Value = serde_json::from_str(&body).context("Invalid CLI activity")?;
+    let mut value: serde_json::Value =
+        serde_json::from_str(&body).context("Invalid CLI activity")?;
+    #[cfg(target_os = "linux")]
+    if value["running"].as_bool() == Some(true)
+        && let Some(pid) = value["pid"].as_u64()
+        && !Path::new(&format!("/proc/{pid}")).exists()
+    {
+        value["running"] = serde_json::json!(false);
+    }
     Ok(Json(value))
 }
 #[derive(Deserialize)]

@@ -206,7 +206,7 @@ $('theme').onclick=()=>{
  const t=document.documentElement.dataset.theme==='dark'?'light':'dark';
  document.documentElement.dataset.theme=t;localStorage.setItem('canon-theme',t);theme()
 };
-let files=[],project,current='',prefix='',initialTitle='',kind='chapters',amount=1,busy=false,ticket=0,workspaceSignature='';
+let files=[],project,current='',prefix='',initialTitle='',kind='chapters',amount=1,busy=false,ticket=0,workspaceSignature='',cliActive=false;
 const isChapter=f=>f.path.startsWith('manuscript/');
 const chapters=()=>files.filter(isChapter);
 const words=text=>(text.match(/\S+/g)||[]).length;
@@ -237,7 +237,7 @@ function render(){
   span.className='cut';b.title=f.path;b.innerHTML=icon(isChapter(f)?'file':'folder');b.append(span);
   b.onclick=()=>openFile(f.path).catch(error);area.append(b)
  }
- if(!area.children.length)area.textContent='No chapters yet.';
+ if(!area.children.length)area.textContent=kind==='chapters'?'No chapters yet.':'No source files yet.';
  $('totals').textContent=chapters().length+' chapters · '+project.words.toLocaleString()+' words';
 }
 async function openFile(path){
@@ -275,9 +275,16 @@ async function syncExternal(){
  if(busy)return;
  try{
   const [nextProject,nextFiles,activity]=await Promise.all([api('project'),api('files'),api('activity')]);
-  if(activity.running){
+  const running=Boolean(activity.running);
+  if(running){
+   cliActive=true;
    $('status').innerHTML=icon('spark')+' CLI generating';
-   log(activity.message||'CLI is working…');
+   log((activity.logs&&activity.logs.length?activity.logs.join('\n'):activity.message)||'CLI is working…');
+  }else if(cliActive){
+   cliActive=false;
+   update();
+   if(activity.error)log(activity.error);
+   else log((activity.logs&&activity.logs.length?activity.logs.join('\n'):activity.message)||'CLI finished');
   }
   const signature=JSON.stringify([nextProject.stats,nextFiles.map(f=>[f.path,f.chars,f.heading])]);
   if(signature===workspaceSignature)return;
@@ -288,7 +295,8 @@ async function syncExternal(){
   $('tokens').textContent=project.stats.split(' · ').pop().replace(' source tokens (estimate)',' tokens');
   if(current&&files.some(f=>f.path===current))await openFile(current);
   else if(files[0])await openFile(files[0].path);
-  log('Updated from CLI');
+  if(running)$('status').innerHTML=icon('spark')+' CLI generating';
+  else if(!activity.error)log('Updated from CLI');
  }catch(e){/* The next poll retries while the CLI is busy. */}
 }
 async function run(job){

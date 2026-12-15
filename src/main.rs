@@ -93,15 +93,24 @@ async fn main() -> Result<()> {
                 _ => cli.project,
             };
             let status_root = root.clone();
-            engine::cli_status(&status_root, "Starting", true, None);
+            let mut initial_logs = Vec::new();
+            engine::cli_status(&status_root, "Starting", true, None, &initial_logs);
             let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+            let pump_root = status_root.clone();
             let pump = tokio::spawn(async move {
+                let mut logs = Vec::new();
                 while let Some(line) = rx.recv().await {
-                    println!("{line}")
+                    println!("{line}");
+                    logs.push(line.clone());
+                    if logs.len() > 8 {
+                        logs.remove(0);
+                    }
+                    engine::cli_status(&pump_root, &line, true, None, &logs);
                 }
+                logs
             });
             let result = engine::execute(root, job, tx).await;
-            pump.await?;
+            initial_logs = pump.await?;
             engine::cli_status(
                 &status_root,
                 if result.is_ok() {
@@ -111,6 +120,7 @@ async fn main() -> Result<()> {
                 },
                 false,
                 result.as_ref().err().map(|e| e.to_string()).as_deref(),
+                &initial_logs,
             );
             result
         }
