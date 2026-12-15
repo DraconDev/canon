@@ -138,6 +138,10 @@ textarea{resize:vertical}
 .stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--field)}
 .stepper button{padding:4px 10px;font-size:15px}
 .stepper output{font-size:13px;min-width:24px;text-align:center;font-weight:600}
+.presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.presets button{padding:5px 0;font:500 11.5px/1 ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--muted)}
+.presets button:hover{color:var(--fg);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.presets button.active{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:var(--soft)}
 #write{margin:12px 0 8px}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .actions button{font-size:12.5px;padding:8px;gap:6px}
@@ -274,11 +278,12 @@ main.focus nav,main.focus aside{display:none}
 <aside>
 <section>
 <div class="row"><h2 class="flex" data-icon="spark">Automation</h2><span class="engine-pill" id="enginePill"><i></i>Checking AI…</span></div>
-<p>Run automated chapter drafting, source reports, and audits across the full corpus.</p>
+<p>Batch-draft multi-chapter arcs or full volumes in one run, write source reports, and audit continuity across the entire corpus.</p>
 <label for="task">Generation brief</label>
-<textarea id="task" placeholder="Describe the next scene, a turning point, or the report question…"></textarea>
-<div class="row" style="margin-top:14px"><span style="font-size:13px">Chapters to draft</span><div class="stepper"><button id="less" aria-label="Fewer chapters">−</button><output id="amount">1</output><button id="more" aria-label="More chapters">+</button></div></div>
-<button class="primary" id="write" data-icon="pen">Generate next chapter</button>
+<textarea id="task" placeholder="Outline the arc, volume direction, or report question…"></textarea>
+<div class="row" style="margin-top:14px"><span style="font-size:13px">Chapters to draft</span><div class="stepper"><button id="less" aria-label="Fewer chapters">−</button><output id="amount">5</output><button id="more" aria-label="More chapters">+</button></div></div>
+<div class="presets" id="presets"><button type="button" data-n="1">1 ch</button><button type="button" data-n="5">5 ch</button><button type="button" data-n="10">10 ch</button><button type="button" data-n="20">20 ch</button></div>
+<button class="primary" id="write" data-icon="pen">Draft 5 chapters</button>
 <div class="actions">
 <button class="outline" id="report" data-icon="notebook">Report</button>
 <button class="outline" id="audit" data-icon="checklist">Audit</button>
@@ -941,11 +946,13 @@ async function reconnectRun(){
  finally{busy=false;$('write').disabled=$('report').disabled=$('audit').disabled=false;setLiveState(false)}
 }
 function step(n){
- amount=Math.max(1,Math.min(12,n));$('amount').textContent=amount;
- $('less').disabled=amount===1;$('more').disabled=amount===12;
- $('write').innerHTML=icon('pen')+(amount===1?'Generate next chapter':'Draft '+amount+' chapters')
+ amount=Math.max(1,Math.min(50,n));$('amount').textContent=amount;
+ $('less').disabled=amount===1;$('more').disabled=amount===50;
+ for(const b of $('presets').querySelectorAll('button'))b.classList.toggle('active',Number(b.dataset.n)===amount);
+ $('write').innerHTML=icon('pen')+(amount===1?'Draft next chapter':'Draft '+amount+' chapters')
 }
-step(1);
+step(5);
+for(const b of $('presets').querySelectorAll('button'))b.onclick=()=>step(Number(b.dataset.n));
 $('less').onclick=()=>step(amount-1);$('more').onclick=()=>step(amount+1);
 $('write').onclick=()=>run('write');$('report').onclick=()=>run('report');$('audit').onclick=()=>run('audit');
 for(const tab of ['chapters','context','reports'])$(tab).onclick=()=>{kind=tab;render()};

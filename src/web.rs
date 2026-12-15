@@ -640,15 +640,22 @@ async fn save(
     Ok(Json(serde_json::json!({ "saved": request.path })))
 }
 
+const MAX_CHAPTERS_PER_RUN: usize = 50;
+
+fn validate_chapters(chapters: usize) -> Result<(), ApiRejection> {
+    if !(1..=MAX_CHAPTERS_PER_RUN).contains(&chapters) {
+        return Err(ApiRejection::from(anyhow::anyhow!(
+            "Chapters must be between 1 and {MAX_CHAPTERS_PER_RUN}"
+        )));
+    }
+    Ok(())
+}
+
 async fn write(
     axum::Extension(state): axum::Extension<AppState>,
     Json(request): Json<WriteRequest>,
 ) -> Result<impl IntoResponse, ApiRejection> {
-    if !(1..=12).contains(&request.chapters) {
-        return Err(ApiRejection::from(anyhow::anyhow!(
-            "Chapters must be between 1 and 12"
-        )));
-    }
+    validate_chapters(request.chapters)?;
     let _guard = acquire_run_guard(&state).await?;
     let (sender, mut receiver) = mpsc::unbounded_channel();
     let root = (*state.root).clone();
@@ -775,11 +782,7 @@ async fn start_run(
     if !matches!(request.kind.as_str(), "write" | "report" | "audit") {
         return Err(ApiRejection::from(anyhow::anyhow!("Unknown run type")));
     }
-    if !(1..=12).contains(&request.chapters) {
-        return Err(ApiRejection::from(anyhow::anyhow!(
-            "Chapters must be between 1 and 12"
-        )));
-    }
+    validate_chapters(request.chapters)?;
     let guard = acquire_run_guard(&state).await?;
     let now = now_millis();
     let pid = std::process::id();

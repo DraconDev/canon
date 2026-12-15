@@ -12,6 +12,8 @@ Built in pure Rust (`axum` + embedded single-file UI) for long-context document 
 
 Canon sends the complete text of `canon.toml` and all visible Markdown and text files inside `manuscript/`, `bible/`, and `documents/` verbatim to `subq-savant-1.4` on every drafting, audit, and report pass. There is no RAG, no vector chunking, and no lossy summarization.
 
+- **Unattended multi-chapter & full-book batch runs:** Draft whole arcs or volumes in one go (`canon write --chapters 10` or batch presets `1 / 5 / 10 / 20`, up to `50` chapters per run in the web studio). Each accepted chapter is saved and fed straight back into the full verbatim context for the next chapter automatically.
+
 - **Exact continuity verification:** Every claim returned by Savant must quote a passage that actually appears in the cited project file. Canon validates each quotation locally in Rust, resolves its `path:line` badge, and retries conflicting drafts or malformed JSON reviews up to two times before saving.
 - **Document Intelligence (`canon generate`):** Reconciles multi-document records (such as policy handbooks, later amendments, and committee minutes in `examples/records`) into cited reports and locally checked review certificates.
 - **Multi-volume studio & Library Hub:** Optional `[[volumes]]` ranges in `canon.toml` group chapters by volume, inject active-volume boundaries into `write` and `audit` prompts, and emit volume headings in `canon compile`.
@@ -63,9 +65,9 @@ Run automated CLI pipelines while inspecting results live in the browser:
 # Terminal 1: open studio UI
 canon -p examples/tide-ledger
 
-# Terminal 2: run generation and audits against the same directory
+# Terminal 2: run autonomous batch generation and audits against the same directory
 canon -p examples/tide-ledger context
-canon -p examples/tide-ledger write --chapters 1 --task "Continue the current arc"
+canon -p examples/tide-ledger write --chapters 5 --task "Draft the next five connected chapters through the ledger hearing"
 canon -p examples/tide-ledger audit
 canon generate --sources examples/records --output /tmp/policy-report.md
 ```
