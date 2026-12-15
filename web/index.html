@@ -636,7 +636,7 @@ function applyProjectMeta(p){
  $('title').textContent=$('bookName').textContent=p.title;
  $('author').textContent=p.book.author||'Anonymous';
  $('concept').textContent=p.book.concept;$('style').textContent=p.book.style||'No style specified';
- const wordsOnly=p.title.replace(/^(?:The|A|An)\s+/i,'').split(/\s+/).filter(Boolean);
+ const wordsOnly=p.title.split(/\s+/).filter(w=>w&&!/^(?:the|a|an|of|and|in|on|at|to|for)$/i.test(w));
  const mono=wordsOnly.slice(0,2).map(w=>w[0].toUpperCase()).join('')||'C';
  $('coverMono').textContent=mono;
  const vc=p.volumes?.length||0;
