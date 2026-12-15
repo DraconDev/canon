@@ -1106,4 +1106,13 @@ mod tests {
         active_runs.lock().await.clear();
         server.abort();
     }
+
+    #[test]
+    fn validate_chapters_bounds() {
+        assert!(validate_chapters(0).is_err());
+        assert!(validate_chapters(1).is_ok());
+        assert!(validate_chapters(20).is_ok());
+        assert!(validate_chapters(50).is_ok());
+        assert!(validate_chapters(51).is_err());
+    }
 }
