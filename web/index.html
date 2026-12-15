@@ -379,10 +379,6 @@ function renderMarkdown(md){
  flushAll(Math.max(0,lines.length-1));
  return out.join('');
 }
-function formatTokens(stats){
- const m=stats.match(/~?(\d+)\s+source tokens/i);
- return m?'~'+Number(m[1]).toLocaleString()+' tokens':stats.split(' · ').pop();
-}
 function findPaired(path){
  if(path.startsWith('manuscript/')){
   const num=path.match(/(\d+)\.md$/)?.[1];

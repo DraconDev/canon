@@ -459,3 +459,102 @@ async fn rejects_backslashes_and_symlinks() {
         );
     }
 }
+
+#[tokio::test]
+async fn report_badges_and_examples_library_switching() {
+    let dir = tempfile::tempdir().unwrap();
+    let examples = dir.path().join("examples");
+    let first = examples.join("alpha-book");
+    let second = examples.join("beta-book");
+    let binary = env!("CARGO_BIN_EXE_canon");
+    for (root, concept) in [(&first, "Alpha"), (&second, "Beta")] {
+        assert!(
+            Command::new(binary)
+                .arg("init")
+                .arg(root)
+                .args(["--concept", concept])
+                .status()
+                .unwrap()
+                .success()
+        );
+    }
+    fs::write(first.join("manuscript/0001.md"), "# One\n\nAlpha body").unwrap();
+    fs::write(second.join("manuscript/0001.md"), "# Two\n\nBeta body").unwrap();
+    fs::write(
+        first.join("reports/0001-1.md"),
+        "# Continuity review\n\n0 possible conflicts. Quotes checked locally.\n",
+    )
+    .unwrap();
+    fs::write(
+        first.join("reports/0001-2.md"),
+        "# Continuity review\n\n1 possible conflicts. Quotes checked locally.\n",
+    )
+    .unwrap();
+    fs::write(
+        first.join("reports/0001-3.md"),
+        "# Continuity review\n\nModel review fallback enabled after: timeout\n",
+    )
+    .unwrap();
+    fs::write(
+        first.join("reports/summary.md"),
+        "# Synthesis\n\nAll facts verified.\n",
+    )
+    .unwrap();
+
+    let (_server, url, client) = spawn_server(&first).await;
+
+    let files: Vec<Value> = client
+        .get(format!("{url}/api/files"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let by_path = |p: &str| files.iter().find(|f| f["path"] == p).unwrap();
+    assert_eq!(by_path("reports/0001-1.md")["badge"], "0 conflicts");
+    assert_eq!(by_path("reports/0001-1.md")["badge_kind"], "ok");
+    assert_eq!(by_path("reports/0001-2.md")["badge"], "1 conflict");
+    assert_eq!(by_path("reports/0001-2.md")["badge_kind"], "conflict");
+    assert_eq!(by_path("reports/0001-3.md")["badge"], "Fallback");
+    assert_eq!(by_path("reports/0001-3.md")["badge_kind"], "fallback");
+    assert_eq!(by_path("reports/summary.md")["badge"], "Report");
+    assert_eq!(by_path("reports/summary.md")["badge_kind"], "report");
+
+    let books: Vec<Value> = client
+        .get(format!("{url}/api/books"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(books.len(), 2);
+    assert!(
+        books
+            .iter()
+            .any(|b| b["id"] == "ex-beta-book" && b["chapters"] == 1)
+    );
+
+    let beta_proj: Value = client
+        .get(format!("{url}/api/project"))
+        .header("x-canon-book", "ex-beta-book")
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(beta_proj["title"], "Beta");
+
+    assert_eq!(
+        client
+            .get(format!("{url}/api/project"))
+            .header("x-canon-book", "ex-../alpha-book")
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        400
+    );
+}

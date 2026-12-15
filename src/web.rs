@@ -256,9 +256,7 @@ fn selected(root: &Path, id: &str) -> Result<PathBuf> {
         );
         let path = if let Some(slug) = id.strip_prefix("ex-") {
             ensure!(!slug.is_empty(), "Invalid book ID");
-            examples_dir(root)
-                .context("Unknown book")?
-                .join(slug)
+            examples_dir(root).context("Unknown book")?.join(slug)
         } else {
             library_dir(root)?.join(id)
         };
