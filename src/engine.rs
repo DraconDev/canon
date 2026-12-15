@@ -39,11 +39,51 @@ struct Conflict {
 }
 #[derive(Deserialize)]
 struct Review {
+    #[serde(default)]
     evidence: Vec<Evidence>,
+    #[serde(default)]
     conflicts: Vec<Conflict>,
+}
+fn find_closing_fence(s: &str) -> Option<usize> {
+    let mut offset = 0;
+    for line in s.split_inclusive('\n') {
+        if line.trim_start().starts_with("```") {
+            return Some(offset);
+        }
+        offset += line.len();
+    }
+    s.find("```")
 }
 fn extract_json(raw: &str) -> &str {
     let trimmed = raw.trim();
+    let mut rest = trimmed;
+    while let Some(fence_start) = rest.find("```") {
+        let after_fence = &rest[fence_start + 3..];
+        let Some(nl) = after_fence.find('\n') else {
+            break;
+        };
+        let lang = after_fence[..nl].trim();
+        let body_start = &after_fence[nl + 1..];
+        if let Some(close) = find_closing_fence(body_start) {
+            let block = body_start[..close].trim();
+            let is_json_lang = lang.is_empty() || lang.eq_ignore_ascii_case("json");
+            if is_json_lang
+                && let Some(start) = block.find('{')
+                && let Some(end) = block.rfind('}')
+                && end >= start
+            {
+                let candidate = &block[start..=end];
+                if lang.eq_ignore_ascii_case("json")
+                    || serde_json::from_str::<serde_json::Value>(candidate).is_ok()
+                {
+                    return candidate;
+                }
+            }
+            rest = &body_start[close + 3..];
+        } else {
+            break;
+        }
+    }
     if let Some(start) = trimmed.find('{')
         && let Some(end) = trimmed.rfind('}')
         && end >= start
