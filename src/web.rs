@@ -288,19 +288,41 @@ fn title(root: &Path) -> Result<String> {
 }
 fn book_entry(id: &str, path: &Path) -> Option<serde_json::Value> {
     let name = title(path).ok()?;
+    let book = project::book(path).ok()?;
     let sources = project::sources(path, true).ok()?;
     let chapters = project::chapters(&sources).count();
     let words: usize = project::chapters(&sources)
         .map(|f| f.text.split_whitespace().count())
         .sum();
+    let docs = sources
+        .iter()
+        .filter(|f| f.path.starts_with("documents/"))
+        .count();
+    let reports = fs::read_dir(path.join("reports"))
+        .ok()
+        .map(|rd| {
+            rd.flatten()
+                .filter(|e| {
+                    e.file_type().is_ok_and(|k| k.is_file())
+                        && e.path().extension().is_some_and(|ext| {
+                            ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("txt")
+                        })
+                })
+                .count()
+        })
+        .unwrap_or(0);
     let vols = project::volumes(path).map(|v| v.len()).unwrap_or(0);
     let chars: usize = sources.iter().map(|f| f.text.chars().count()).sum();
     Some(serde_json::json!({
         "id": id,
         "title": name,
+        "author": book.author,
+        "concept": book.concept,
         "chapters": chapters,
         "words": words,
         "volumes": vols,
+        "documents": docs,
+        "reports": reports,
         "tokens": chars.div_ceil(4)
     }))
 }

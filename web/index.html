@@ -151,6 +151,32 @@ section p{font-size:12.5px;line-height:1.55;color:var(--muted);white-space:pre-w
 .engine-pill i{width:6px;height:6px;background:var(--ok);border-radius:50%}
 .book-item{justify-content:space-between!important;align-items:center;gap:10px}
 .book-meta{display:block;font-size:11.5px;color:var(--muted);font-weight:400;margin-top:2px}
+.home-btn{padding:5px 8px;margin-left:-4px;border-radius:8px;gap:11px}
+.home-btn b{font:700 25px Georgia,serif;letter-spacing:-.8px}
+#hubCrumb{font-size:12.5px;color:var(--muted);font-weight:500}
+body.hub main{display:none}
+body.hub #switch,body.hub #liveBadge,body.hub #export,body.hub #menu,body.hub #tools,body.hub .sep{display:none!important}
+body:not(.hub) #hub,body:not(.hub) #hubCrumb{display:none!important}
+#hub{height:calc(100dvh - 64px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;background:radial-gradient(ellipse at 50% -15%,color-mix(in srgb,var(--soft) 32%,transparent),transparent 48%)}
+.hub-wrap{margin:0 auto;width:min(100%,1120px);padding:clamp(28px,5vh,56px) clamp(20px,4vw,44px) 64px}
+.hub-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;padding-bottom:24px;border-bottom:1px solid var(--line)}
+.hub-head h1{margin:6px 0 8px;font:600 clamp(28px,3.4vw,38px)/1.18 Georgia,serif;letter-spacing:-.8px}
+.hub-head p{color:var(--muted);font-size:14px;max-width:62ch}
+.hub-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.hub-stat{font:500 11.5px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--body);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:5px 9px}
+.hub-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;margin-top:24px}
+.hub-card{display:flex;flex-direction:column;gap:14px;padding:20px;background:var(--side);border:1px solid var(--line);border-radius:12px;transition:border-color .15s ease,transform .15s ease,box-shadow .15s ease}
+.hub-card:hover{border-color:color-mix(in srgb,var(--accent) 50%,var(--line));transform:translateY(-1px);box-shadow:var(--shadow)}
+.hub-top{display:flex;gap:14px;align-items:flex-start}
+.hub-cover{width:46px;height:64px;flex:none;box-shadow:0 5px 14px #0005;border-radius:2px 4px 4px 2px}
+.hub-top h2{font:600 17px/1.3 Georgia,serif;letter-spacing:-.2px;margin:0}
+.hub-author{font-size:12px;color:var(--muted);margin-top:2px;display:block}
+.hub-concept{font-size:13px;line-height:1.55;color:var(--body);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.hub-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.hub-chip{font:500 11px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);background:var(--field);border:1px solid var(--line);border-radius:5px;padding:4px 7px}
+.hub-chip.accent{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--soft) 38%,var(--field))}
+.hub-actions{display:flex;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.hub-actions button{flex:1;padding:9px 12px}
 dialog{width:min(440px,92vw);background:var(--side);border:1px solid var(--line);border-radius:14px;padding:24px;color:var(--fg);box-shadow:0 22px 86px #0006}
 dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 dialog h2{font-size:20px}
@@ -168,8 +194,12 @@ main.focus nav,main.focus aside{display:none}
 <body>
 <header>
 <button id="menu" class="icon" data-icon="menu" aria-label="Files"></button>
+<button id="homeBtn" class="home-btn" title="Canon Library Hub">
 <svg class="logo" viewBox="0 0 32 32"><path d="M3 7Q10 6 16 12Q22 6 29 7V24Q22 23 16 29Q10 23 3 24ZM16 12V29M8 3Q12 3 16 7Q20 3 24 3"/></svg>
-<b>Canon</b><i class="sep"></i>
+<b>Canon</b>
+</button>
+<span id="hubCrumb">Library hub</span>
+<i class="sep"></i>
 <button id="switch" title="Switch or create a book"><span id="title">Books</span><span data-icon="down"></span></button>
 <span class="live" id="liveBadge"><i></i>Live project</span>
 <button id="newBook" class="icon outline" data-icon="plus" aria-label="New book"></button>
@@ -177,6 +207,20 @@ main.focus nav,main.focus aside{display:none}
 <button id="export" data-icon="download"><span class="wide">Export book</span></button>
 <button id="tools" class="icon" data-icon="spark" aria-label="Writing tools"></button>
 </header>
+<section id="hub" aria-label="Canon Library Hub">
+<div class="hub-wrap">
+<div class="hub-head">
+<div>
+<span class="engine-pill"><i></i>Savant 1.4 · Full-context workspace</span>
+<h1>Library Hub</h1>
+<p>Select a book or document series to open its manuscript, primary-source context, and locally verified continuity reports—or start a new book.</p>
+<div class="hub-stats" id="hubStats"></div>
+</div>
+<button class="primary" id="hubNew" data-icon="plus">New book</button>
+</div>
+<div class="hub-grid" id="hubGrid"></div>
+</div>
+</section>
 <main>
 <nav>
 <div class="flex book">
@@ -557,6 +601,7 @@ function render(){
  $('navMeta').textContent=docs+' source books · '+reps+' reports';
 }
 async function openFile(path,targetLine=0,fromPath=''){
+ document.body.classList.remove('hub');
  const id=++ticket,file=await api('file?path='+encodeURIComponent(path));
  if(ticket!==id)return;
  current=path;
@@ -632,23 +677,102 @@ async function openFile(path,targetLine=0,fromPath=''){
  else $('readerScroll').scrollTop=0;
  $('files').querySelector('.active')?.scrollIntoView({block:'nearest'})
 }
+function monogram(title){
+ const wordsOnly=(title||'').split(/\s+/).filter(w=>w&&!/^(?:the|a|an|of|and|in|on|at|to|for)$/i.test(w));
+ return wordsOnly.slice(0,2).map(w=>w[0].toUpperCase()).join('')||'C';
+}
+function coverSvg(title,vols,cls){
+ const mono=esc(monogram(title)), sub=vols?(vols+' VOL'+(vols>1?'S':'')):'CANON';
+ return '<svg class="'+cls+'" viewBox="0 0 56 78" aria-hidden="true">'
+  +'<defs><linearGradient id="hc" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2b2122"/><stop offset="1" stop-color="#171920"/></linearGradient></defs>'
+  +'<rect width="56" height="78" rx="4" fill="url(#hc)"/><rect x="0" y="0" width="6" height="78" fill="#ffffff14"/>'
+  +'<rect x="8" y="6" width="42" height="66" rx="2" fill="none" stroke="#ffab87" stroke-opacity=".45" stroke-width="1"/>'
+  +'<line x1="16" y1="22" x2="42" y2="22" stroke="#ffab87" stroke-opacity=".35" stroke-width="1"/>'
+  +'<text x="29" y="43" text-anchor="middle" fill="#ffab87" font-family="Georgia,serif" font-size="16" font-weight="700">'+mono+'</text>'
+  +'<text x="29" y="59" text-anchor="middle" fill="#9b9ca5" font-family="Inter,sans-serif" font-size="7" letter-spacing="1.2">'+sub+'</text></svg>';
+}
 function applyProjectMeta(p){
  $('title').textContent=$('bookName').textContent=p.title;
  $('author').textContent=p.book.author||'Anonymous';
  $('concept').textContent=p.book.concept;$('style').textContent=p.book.style||'No style specified';
- const wordsOnly=p.title.split(/\s+/).filter(w=>w&&!/^(?:the|a|an|of|and|in|on|at|to|for)$/i.test(w));
- const mono=wordsOnly.slice(0,2).map(w=>w[0].toUpperCase()).join('')||'C';
- $('coverMono').textContent=mono;
+ $('coverMono').textContent=monogram(p.title);
  const vc=p.volumes?.length||0;
  $('coverVol').textContent=vc?(vc+' VOL'+(vc>1?'S':'')):'CANON';
+}
+async function openHub(pushHash=true){
+ document.body.classList.add('hub');
+ document.title='Canon · Library Hub';
+ if(pushHash)history.replaceState(null,'','#home');
+ const books=await api('books').catch(()=>[]);
+ const stats=$('hubStats'), grid=$('hubGrid');
+ stats.replaceChildren();grid.replaceChildren();
+ const totChapters=books.reduce((a,b)=>a+(b.chapters||0),0);
+ const totWords=books.reduce((a,b)=>a+(b.words||0),0);
+ const totTokens=books.reduce((a,b)=>a+(b.tokens||0),0);
+ for(const label of [books.length+' book'+(books.length===1?'':'s'), totChapters+' chapters', totWords.toLocaleString()+' words', fmtTok(totTokens)+' total context tokens']){
+  const s=document.createElement('span');s.className='hub-stat';s.textContent=label;stats.append(s);
+ }
+ for(const b of books){
+  const card=document.createElement('div');card.className='hub-card';
+  const top=document.createElement('div');top.className='hub-top';
+  top.innerHTML=coverSvg(b.title,b.volumes||0,'hub-cover');
+  const head=document.createElement('div');
+  const h2=document.createElement('h2');h2.textContent=b.title;
+  const auth=document.createElement('span');auth.className='hub-author';auth.textContent=b.author||'Canon studio';
+  head.append(h2,auth);top.append(head);card.append(top);
+  if(b.concept){
+   const desc=document.createElement('div');desc.className='hub-concept';desc.textContent=b.concept;card.append(desc);
+  }
+  const meta=document.createElement('div');meta.className='hub-meta';
+  const chips=[];
+  if(b.tokens)chips.push({text:Number(b.tokens).toLocaleString()+' tokens',accent:true});
+  if(b.volumes>0)chips.push({text:b.volumes+' vol'+(b.volumes>1?'s':'')});
+  chips.push({text:(b.chapters||0)+' ch · '+Number(b.words||0).toLocaleString()+' words'});
+  if(b.documents)chips.push({text:b.documents+' source docs'});
+  if(b.reports)chips.push({text:b.reports+' reports'});
+  for(const c of chips){
+   const chip=document.createElement('span');chip.className='hub-chip'+(c.accent?' accent':'');chip.textContent=c.text;meta.append(chip);
+  }
+  card.append(meta);
+  const actions=document.createElement('div');actions.className='hub-actions';
+  const openBtn=document.createElement('button');openBtn.type='button';openBtn.className='primary';openBtn.innerHTML=icon('book')+'Open book';
+  const ctxBtn=document.createElement('button');ctxBtn.type='button';ctxBtn.className='outline';ctxBtn.innerHTML=icon('list')+'Context';
+  const goBook=async(tab)=>{
+   if(b.id!==bookId){location.href=(b.id?'/?book='+encodeURIComponent(b.id):'/')+(tab==='context'?'#context':'');return}
+   document.body.classList.remove('hub');
+   if(tab==='context'){
+    const ctxFile=files.find(f=>f.path.startsWith('documents/'))||files.find(isContext);
+    if(ctxFile)await openFile(ctxFile.path);
+    else{kind='context';render();document.title=project.title+' · Canon'}
+   }else{
+    const target=current&&files.some(f=>f.path===current)?current:(chapters()[0]?.path||files[0]?.path||'');
+    if(target)await openFile(target);
+    else{render();update();document.title=project.title+' · Canon'}
+   }
+  };
+  openBtn.onclick=()=>goBook('chapters').catch(error);
+  ctxBtn.onclick=()=>goBook('context').catch(error);
+  actions.append(openBtn,ctxBtn);card.append(actions);grid.append(card);
+ }
 }
 async function load(){
  [project,files]=await Promise.all([api('project'),api('files')]);
  workspaceSignature=JSON.stringify([project.stats,files.map(f=>[f.path,f.chars,f.heading])]);
  applyProjectMeta(project);
+ const hash=location.hash.slice(1);
+ if(hash==='home'||(!hash&&!bookId)){
+  render();update();
+  await openHub(hash==='home');
+  return;
+ }
+ document.body.classList.remove('hub');
  document.title=project.title+' · Canon';render();update();
+ if(hash==='context'){
+  const ctxFile=files.find(f=>f.path.startsWith('documents/'))||files.find(isContext);
+  if(ctxFile)await openFile(ctxFile.path);
+  return;
+ }
  if(!current){
-  const hash=location.hash.slice(1);
   const [rawPath,rawLine]=hash.split(':');
   const f=files.find(x=>encodeURIComponent(x.path)===rawPath)||chapters()[0];
   if(f)await openFile(f.path,rawLine?Number(rawLine)||0:0);
@@ -656,7 +780,7 @@ async function load(){
  }
 }
 async function syncExternal(){
- if(busy)return;
+ if(busy||document.body.classList.contains('hub'))return;
  try{
   const [nextProject,nextFiles,activity]=await Promise.all([api('project'),api('files'),api('activity')]);
   const running=Boolean(activity.running);
@@ -777,6 +901,8 @@ $('switch').onclick=async()=>{
  }}catch(e){$('err').textContent=e.message}
 };
 $('close').onclick=()=>dialog.close();
+ $('homeBtn').onclick=()=>{if(bookId)location.href='/#home';else openHub(true).catch(error)};
+$('hubNew').onclick=()=>modal('new');
 $('newBook').onclick=()=>modal('new');$('edit').onclick=()=>modal('edit');
 form.onsubmit=async e=>{
  e.preventDefault();
