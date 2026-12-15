@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Canon · Book studio</title>
-<script>document.documentElement.dataset.theme=localStorage.getItem('canon-theme')||'dark'</script>
+<script>const _t=new URLSearchParams(location.search).get('theme');document.documentElement.dataset.theme=(_t==='light'||_t==='dark')?_t:(localStorage.getItem('canon-theme')||'dark')</script>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--bg:#0c0e11;--side:#13161a;--field:#1a1d23;--line:#262a32;--fg:#f4f2ed;--body:#d9d9dc;--muted:#8d94a0;--accent:#ffab87;--fill:#ff9870;--soft:#34241e;--ok:#8fd1ad;--hover:#21252d;--code:#1e222a;--shadow:0 18px 60px #0005}

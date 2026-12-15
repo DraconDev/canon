@@ -10,7 +10,7 @@ Contest entry (SubQ Contextmaxxing, deadline 2026-12-15 11:59pm PT) — targetin
 
 Canon sends the full text of `canon.toml` and the visible Markdown and text files in `manuscript/`, `bible/` and `documents/` to Savant on each drafting and review pass. Keep numbered chapters in sequence starting at `0001.md`. Each accepted chapter becomes part of the next request. Run `write` again to continue. Existing outputs are protected.
 
-Savant flags possible contradictions. Canon checks each returned quotation against the named file, records its line number, and retries a conflicting draft or malformed review up to twice. Reviews can miss details or misinterpret a passage. The offline token estimate uses four characters per token. Live requests report provider usage. The repository includes both a compact 27-scene demo (`examples/book`) and a 2-volume, 14-chapter, 2.55M-token series (`examples/million-context`) built over 14 complete public-domain novels.
+Savant flags possible contradictions. Canon checks each returned quotation against the named file, records its line number, and retries a conflicting draft or malformed review up to twice. Reviews can miss details or misinterpret a passage. The offline token estimate uses four characters per token. Live requests report provider usage. The repository includes both a compact 27-scene demo (`examples/book`) and a 3-volume, 20-chapter, 2.55M-token series (`examples/million-context`) built over 14 complete public-domain novels.
 
 ## Multi-volume series & live 2.55M-token proof (`examples/million-context`)
 
@@ -18,10 +18,11 @@ Savant flags possible contradictions. Canon checks each returned quotation again
 
 In `examples/million-context` (*The Archive of Returning Names*):
 
-- **Corpus & project context:** 14 complete public-domain novels in `documents/` (**1,594,675 words**), plus `canon.toml`, `bible/brief.md`, `bible/volume-2.md`, and 14 chapters — **31 source files · 9,156,684 characters · ~2,289,171 source tokens (estimate)**.
-- **Volume I (`Volume I: The Archive of Returning Names`, chapters 1–10):** `manuscript/0001.md`–`0010.md` (**15,286 words**).
-- **Volume II (`Volume II: The Unrestored Enclosures`, chapters 11–14):** `manuscript/0011.md`–`0014.md` (**5,987 words**; **21,273 words** total across all 14 chapters), closing Volume I’s remaining torn-page register entries and unrestored enclosures against previously unused novels (*Crime and Punishment*, *Jane Eyre*, *Frankenstein*, *Adventures of Huckleberry Finn*) without contradicting any Volume I witness or primary source.
-- **Observed live `subq-savant-1.4` runs (`examples/million-context/run.log`):** 118 recorded API calls spanning **2,502,502** to **2,549,491 peak input tokens** per request, producing **24 report files** in `examples/million-context/reports/`, including `audit-3.md` (**2,535,598 input tokens**, **0 possible conflicts** across all 14 chapters and 14 novels) and `cross-volume-report.md` + `cross-volume-report.review.md` (**2,538,792** / **2,540,813 input tokens**, **0 possible conflicts**).
+- **Corpus & project context:** 14 complete public-domain novels in `documents/` (**1,594,675 words**), plus `canon.toml`, `bible/brief.md`, `bible/volume-2.md`, `bible/volume-3.md`, and 20 chapters — **38 source files · 9,214,114 characters · ~2,303,529 source tokens (estimate)**.
+- **Volume I (`Volume I: The Archive of Returning Names`, chapters 1–10):** `manuscript/0001.md`–`0010.md` (**15,291 words**).
+- **Volume II (`Volume II: The Unrestored Enclosures`, chapters 11–14):** `manuscript/0011.md`–`0014.md` (**5,987 words**), closing Volume I’s remaining torn-page register entries and unrestored enclosures against previously unused novels (*Crime and Punishment*, *Jane Eyre*, *Frankenstein*, *Adventures of Huckleberry Finn*).
+- **Volume III (`Volume III: The Remaining Witnesses`, chapters 15–20):** `manuscript/0015.md`–`0020.md` (**9,027 words**; **30,305 words** total across all 20 chapters), integrating the remaining novels (*War of the Worlds*, *Alice’s Adventures in Wonderland*, *Tom Sawyer*, *Sherlock Holmes*, *Metamorphosis*, *Moby-Dick*, *Pride and Prejudice*, *The Time Machine*) through the Old Bailey trial and 414-volume catalogue finale.
+- **Observed live `subq-savant-1.4` runs (`examples/million-context/run.log`):** **168** recorded API calls spanning **2,502,502** to **2,550,982 peak input tokens** per request (**425,410,917** total input tokens, **1,284,446** total output tokens), producing **37 report files** in `examples/million-context/reports/`, including `audit-8.md` (**2,550,850 input tokens**, **0 possible conflicts** across all 20 chapters, 3 bibles, and 14 novels) and `cross-volume-report.md` + `cross-volume-report.review.md`.
 
 Canon is independent of Pi and contains no private AI Auto Writer code.
 
@@ -67,7 +68,8 @@ The installer creates a writable copy of the example in `~/.local/share/canon/la
 - Edit `web/index.html` and press Ctrl+R after saving your manuscript. The service reads the page from this checkout on every refresh.
 - After Rust changes, rerun `./scripts/workspace install` to rebuild and restart. Existing books are preserved.
 - Run `./scripts/workspace stop` to disable the background service. The shortcut can start it again.
-- Use `canon -p PATH` for a browser tab on any initialized book. Inside a book directory, `canon` opens that book. These projects run their own server until you press Ctrl+C.
+- Use `canon -p PATH` for a browser tab on any initialized book. Inside a book directory, `canon` opens that book; from the repository root (`cargo run`), Canon opens `examples/million-context`. These projects run their own server until you press Ctrl+C.
+- Click any cited `path:line` badge inside a continuity report to jump straight to that passage in the source text or chapter.
 - Use `canon -p PATH serve --port 3000` for a browser at `http://127.0.0.1:3000`.
 
 Generation runs are durable and reconnect across browser reloads via `GET /api/runs`. Each run gets an ID, progress log, terminal status, output path, and a record under `.canon/runs/`, so a long report or chapter batch can finish without keeping a browser request open.
