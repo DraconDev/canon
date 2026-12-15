@@ -43,23 +43,34 @@ small,footer,.muted,#status{font-size:12px;color:var(--muted)}
 .book strong{display:block;font-size:14.5px;line-height:1.3;margin-bottom:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .book div{min-width:0}
 #totals{margin-top:5px;display:block;font-size:11.5px;color:var(--fg);opacity:.78}
-.tabs{gap:18px;padding:0 18px;border-bottom:1px solid var(--line)}
-.tabs button{padding:13px 0 11px;border-radius:0;border-width:0 0 2px;color:var(--muted);gap:7px;font-size:12.5px}
+.tabs{gap:16px;padding:0 16px;border-bottom:1px solid var(--line)}
+.tabs button{padding:13px 0 11px;border-radius:0;border-width:0 0 2px;color:var(--muted);gap:6px;font-size:12.5px}
 .tabs button:hover{background:none;color:var(--fg)}
 .tabs button.active{border-color:var(--accent);color:var(--fg)}
 .tabs svg{width:15px;height:15px}
-#files{flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding:10px}
-#files button{width:100%;justify-content:flex-start;color:var(--muted);font-weight:450;gap:10px;padding:9px 11px;font-size:13px;border-radius:8px;margin-bottom:2px}
+#files{flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding:10px 10px 10px 0}
+#files button{width:100%;justify-content:flex-start;color:var(--muted);font-weight:450;gap:10px;padding:9px 11px 9px 13px;font-size:13px;border-radius:0 6px 6px 0;border-left:3px solid transparent;margin-bottom:2px}
 #files svg{width:15px;height:15px;opacity:.8}
-#files button.active{color:var(--accent);background:linear-gradient(90deg,var(--soft),color-mix(in srgb,var(--soft) 28%,transparent));font-weight:600;box-shadow:inset 3px 0 var(--accent)}
+#files button.active{color:var(--accent);background:linear-gradient(90deg,var(--soft),color-mix(in srgb,var(--soft) 28%,transparent));font-weight:600;border-left-color:var(--accent)}
 #files button:hover{color:var(--fg)}
 #files .active:after{content:'';margin-left:auto;background:var(--accent);border-radius:50%;width:6px;height:6px;flex:none}
+#files .active.has-tag:after{display:none}
 .chap-num{font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);background:var(--field);border:1px solid var(--line);border-radius:5px;padding:3px 5px;min-width:24px;text-align:center;flex:none}
-.vol-head{width:100%;justify-content:space-between;font:600 10.5px/1.3 Inter,ui-sans-serif,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:10px 10px 6px;margin-top:6px;border-top:1px solid var(--line);border-radius:0;text-align:left;white-space:normal}
+.vol-head{width:100%;justify-content:space-between;font:600 10.5px/1.3 Inter,ui-sans-serif,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:10px 10px 6px 14px;margin-top:6px;border-top:1px solid var(--line);border-radius:0;border-left:0!important;text-align:left;white-space:normal}
 .vol-head:hover{background:color-mix(in srgb,var(--hover) 60%,transparent);color:var(--fg)}
 .vol-head:first-child{margin-top:0;border-top:0;padding-top:6px}
 .vol-meta{font:500 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);flex:none}
 .vol-sub{display:block;font:400 11px/1.3 Inter,ui-sans-serif,system-ui,sans-serif;text-transform:none;letter-spacing:0;opacity:.8;margin-top:2px}
+.ctx-card{margin:4px 0 8px 12px;padding:11px 12px;border:1px solid var(--line);border-left:3px solid var(--accent);background:var(--field);border-radius:0 7px 7px 0}
+.ctx-card strong{display:block;font-size:13px;color:var(--fg)}
+.ctx-card small{display:block;margin-top:2px;font-size:11.5px;color:var(--muted)}
+.ctx-rows{display:grid;gap:5px;margin-top:9px;font-size:11.5px;color:var(--body)}
+.ctx-row{display:flex;justify-content:space-between;gap:8px}
+.ctx-row span:last-child{font:500 11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}
+.ctx-bar{display:flex;height:5px;border-radius:999px;overflow:hidden;background:var(--bg);margin-top:9px;gap:1px}
+.ctx-bar i{display:block;height:100%}
+.ctx-panel{padding:14px 20px}
+.ctx-panel .ctx-card{margin:10px 0 0}
 #files button.active .chap-num{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line));background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .tag{margin-left:auto;font-size:10.5px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px;flex:none}
 .navfoot{padding:12px 16px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -173,7 +184,7 @@ main.focus nav,main.focus aside{display:none}
 </svg>
 <div><strong id="bookName"></strong><small id="author"></small><small id="totals"></small></div>
 </div>
-<div class="tabs"><button id="chapters" data-icon="book">Chapters</button><button id="sources" data-icon="folder">Sources</button></div>
+<div class="tabs"><button id="chapters" data-icon="book">Chapters</button><button id="context" data-icon="list">Context</button><button id="reports" data-icon="checklist">Reports</button></div>
 <div id="files"></div><div class="navfoot"><small id="navMeta">Full-context corpus</small></div>
 </nav>
 <article>
@@ -211,6 +222,10 @@ main.focus nav,main.focus aside{display:none}
 <div class="row"><h2 class="flex" data-icon="notebook">Book brief</h2><button class="icon" id="edit" aria-label="Edit book brief" data-icon="edit"></button></div>
 <b>Premise</b><p id="concept"></p>
 <b>Writing style</b><p id="style"></p>
+</section>
+<section class="ctx-panel">
+<div class="row"><h2 class="flex" data-icon="list">Full context</h2><button class="pill-btn" id="inspectContext">Inspect</button></div>
+<div class="ctx-card" id="contextSummary"></div>
 </section>
 <div class="engine"><span class="dot"></span>Savant 1.4<span class="push" id="tokens"></span></div>
 </aside>
@@ -265,8 +280,16 @@ $('theme').onclick=()=>{
 let files=[],project,current='',currentBody='',kind='chapters',amount=1,busy=false,ticket=0,workspaceSignature='',cliActive=false,returnPath='';
 const collapsedVols=new Set();
 const isChapter=f=>f.path.startsWith('manuscript/');
+const isReport=f=>f.path.startsWith('reports/');
+const isContext=f=>!isReport(f);
 const chapters=()=>files.filter(isChapter);
 const words=text=>(text.match(/\S+/g)||[]).length;
+const estTokens=chars=>Math.ceil((chars||0)/4);
+function fmtTok(n){
+ if(n>=1000000)return '~'+(n/1000000).toFixed(2)+'M';
+ if(n>=1000)return '~'+Math.round(n/1000)+'k';
+ return '~'+n;
+}
 function log(s){const el=$('log');el.textContent=s;el.scrollTop=el.scrollHeight}
 function error(e){log(e.message);if(!main.classList.contains('tools')&&innerWidth<=1040)alert(e.message)}
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -411,11 +434,42 @@ function update(){
  $('position').textContent=pos;
  $('export').disabled=!chapters().length;
 }
+function contextMetrics(){
+ const ctx=files.filter(isContext);
+ const docs=ctx.filter(f=>f.path.startsWith('documents/'));
+ const chs=ctx.filter(isChapter);
+ const cfg=ctx.filter(f=>!f.path.startsWith('documents/')&&!isChapter(f));
+ const sum=arr=>arr.reduce((a,f)=>a+(f.chars||0),0);
+ const docC=sum(docs), chC=sum(chs), cfgC=sum(cfg), totC=docC+chC+cfgC;
+ return {
+  files:ctx.length, chars:totC, tokens:estTokens(totC),
+  docs:{count:docs.length,tokens:estTokens(docC),pct:totC?docC/totC*100:0},
+  chs:{count:chs.length,tokens:estTokens(chC),pct:totC?chC/totC*100:0},
+  cfg:{count:cfg.length,tokens:estTokens(cfgC),pct:totC?cfgC/totC*100:0}
+ };
+}
+function renderContextCard(el,m){
+ el.innerHTML='<strong>'+m.tokens.toLocaleString()+' source tokens · '+m.files+' files</strong>'
+  +'<small>Sent verbatim in every request · zero RAG or summaries</small>'
+  +'<div class="ctx-bar"><i style="width:'+m.docs.pct.toFixed(2)+'%;background:var(--accent)"></i><i style="width:'+Math.max(m.chs.pct,m.chs.count?1.2:0).toFixed(2)+'%;background:var(--ok)"></i><i style="width:'+Math.max(m.cfg.pct,m.cfg.count?0.6:0).toFixed(2)+'%;background:var(--muted)"></i></div>'
+  +'<div class="ctx-rows">'
+  +'<div class="ctx-row"><span>Documents ('+m.docs.count+')</span><span>'+m.docs.tokens.toLocaleString()+' tok</span></div>'
+  +'<div class="ctx-row"><span>Manuscript ('+m.chs.count+')</span><span>'+m.chs.tokens.toLocaleString()+' tok</span></div>'
+  +'<div class="ctx-row"><span>Bibles &amp; config ('+m.cfg.count+')</span><span>'+m.cfg.tokens.toLocaleString()+' tok</span></div>'
+  +'</div>';
+}
 function render(){
  const area=$('files');area.replaceChildren();
- for(const tab of ['chapters','sources'])$(tab).classList.toggle('active',tab===kind);
- let lastVol='', activeVolKey='';
- const visible=files.filter(f=>isChapter(f)===(kind==='chapters'));
+ for(const tab of ['chapters','context','reports'])$(tab).classList.toggle('active',tab===kind);
+ const m=contextMetrics();
+ renderContextCard($('contextSummary'),m);
+ if(kind==='context'){
+  const card=document.createElement('div');card.className='ctx-card';
+  renderContextCard(card,m);
+  area.append(card);
+ }
+ let lastVol='', activeVolKey='', lastGroup='';
+ const visible=files.filter(f=>kind==='chapters'?isChapter(f):kind==='reports'?isReport(f):isContext(f));
  const volCounts={};
  if(kind==='chapters'&&project?.volumes?.length){
   for(const f of visible){
@@ -449,6 +503,14 @@ function render(){
    lastVol=volKey;
    if(collapsedVols.has(volKey))continue;
   }
+  if(kind==='context'){
+   const grp=f.path.startsWith('documents/')?'Primary Documents':f.path.startsWith('manuscript/')?'Manuscript Chapters':'Config & Bibles';
+   if(grp!==lastGroup){
+    const gh=document.createElement('div');gh.className='vol-head';gh.textContent=grp;
+    area.append(gh);
+    lastGroup=grp;
+   }
+  }
   const b=document.createElement('button'),span=document.createElement('span');
   b.classList.toggle('active',current===f.path);
   if(isChapter(f)&&numMatch){
@@ -459,25 +521,29 @@ function render(){
    const stripped=rawTitle.replace(/^Chapter\s+(?:(?:Twenty|Thirty|Forty|Fifty|Sixty|Seventy|Eighty|Ninety)(?:[- ](?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine)\b|(?![- ](?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine)\b))|One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve|Thirteen|Fourteen|Fifteen|Sixteen|Seventeen|Eighteen|Nineteen|[IVXLCDM]+|\d+)(?:\s*[:.\-–—]\s*|\s+)/i,'');
    span.textContent=stripped||rawTitle;
   }else{
-   b.innerHTML=icon(f.path.startsWith('reports/')?'checklist':f.path.startsWith('bible/')?'notebook':'folder');
+   b.innerHTML=icon(isReport(f)?'checklist':f.path.startsWith('bible/')?'notebook':'folder');
    span.textContent=f.path.replace(/^(?:documents|reports|bible)\//,'');
   }
-  span.className='cut';b.title=f.path;b.append(span);
-  if(!isChapter(f)&&f.path.startsWith('reports/')){
+  span.className='cut';b.title=f.path+' ('+estTokens(f.chars).toLocaleString()+' est. tokens)';b.append(span);
+  if(kind==='context'){
+   b.classList.add('has-tag');
+   const tag=document.createElement('span');tag.className='tag';tag.textContent=fmtTok(estTokens(f.chars));b.append(tag);
+  }else if(isReport(f)){
+   b.classList.add('has-tag');
    const tag=document.createElement('span');tag.className='tag';tag.textContent='Report';b.append(tag);
   }
   b.onclick=()=>openFile(f.path).catch(error);area.append(b)
  }
  if(!area.children.length){
   const empty=document.createElement('small');
-  empty.textContent=kind==='chapters'?'No chapters yet.':'No source files yet.';
+  empty.textContent=kind==='chapters'?'No chapters yet.':kind==='reports'?'No reports yet.':'No context files yet.';
   empty.style.padding='10px';empty.style.display='block';
   area.append(empty);
  }
  $('totals').textContent=chapters().length+' chapters · '+project.words.toLocaleString()+' words';
  const docs=files.filter(f=>f.path.startsWith('documents/')).length;
- const reps=files.filter(f=>f.path.startsWith('reports/')).length;
- $('navMeta').textContent=docs+' source files · '+reps+' reports';
+ const reps=files.filter(isReport).length;
+ $('navMeta').textContent=docs+' source books · '+reps+' reports';
 }
 async function openFile(path,targetLine=0,fromPath=''){
  const id=++ticket,file=await api('file?path='+encodeURIComponent(path));
@@ -485,7 +551,7 @@ async function openFile(path,targetLine=0,fromPath=''){
  current=path;
  returnPath=fromPath;
  history.replaceState(null,'','#'+encodeURIComponent(path)+(targetLine>0?':'+targetLine:''));
- kind=path.startsWith('manuscript/')?'chapters':'sources';
+ kind=path.startsWith('manuscript/')?'chapters':path.startsWith('reports/')?'reports':'context';
  const raw=file.text.replace(/\r\n?/g,'\n');
  const isMd=path.endsWith('.md');
  const match=isMd&&raw.match(/^# ([^\n]+)(?:\n\n?|\n?$)/);
@@ -653,7 +719,8 @@ function step(n){
 step(1);
 $('less').onclick=()=>step(amount-1);$('more').onclick=()=>step(amount+1);
 $('write').onclick=()=>run('write');$('report').onclick=()=>run('report');$('audit').onclick=()=>run('audit');
-for(const tab of ['chapters','sources'])$(tab).onclick=()=>{kind=tab;render()};
+for(const tab of ['chapters','context','reports'])$(tab).onclick=()=>{kind=tab;render()};
+$('inspectContext').onclick=()=>{kind='context';render();main.classList.remove('tools');if(innerWidth<=760)main.classList.add('menu')};
 const form=$('form'),dialog=$('dialog');
 let mode;
 function modal(m){
