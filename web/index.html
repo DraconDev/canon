@@ -531,7 +531,7 @@ function contextMetrics(){
  };
 }
 function renderContextCard(el,m){
- el.innerHTML='<strong>'+m.tokens.toLocaleString()+' source tokens · '+m.files+' files</strong>'
+ el.innerHTML='<strong>'+m.tokens.toLocaleString()+' source tokens · '+m.files+' file'+(m.files===1?'':'s')+'</strong>'
   +'<small>Sent verbatim in every request · zero RAG or summaries</small>'
   +'<div class="ctx-bar"><i style="width:'+m.docs.pct.toFixed(2)+'%;background:var(--accent)"></i><i style="width:'+Math.max(m.chs.pct,m.chs.count?1.2:0).toFixed(2)+'%;background:var(--ok)"></i><i style="width:'+Math.max(m.cfg.pct,m.cfg.count?0.6:0).toFixed(2)+'%;background:var(--muted)"></i></div>'
   +'<div class="ctx-rows">'
