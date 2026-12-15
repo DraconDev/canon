@@ -618,7 +618,6 @@ fn reconcile_run_with_active(root: &Path, record: &mut RunRecord, is_active: boo
     if dead_other_pid || orphaned_same_or_zero {
         record.status = "failed".into();
         record.error = Some("Interrupted by server restart".into());
-        record.updated_at = now_millis();
         let _ = write_run(root, record);
         return true;
     }
@@ -769,7 +768,11 @@ async fn runs(
     if !dir.exists() {
         return Ok(Json(Vec::<RunRecord>::new()));
     }
-    ensure!(!dir.is_symlink(), "Linked runs folder is unavailable");
+    if dir.is_symlink() {
+        return Err(ApiRejection::from(anyhow::anyhow!(
+            "Linked runs folder is unavailable"
+        )));
+    }
     let is_active = state
         .active_runs
         .lock()

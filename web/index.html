@@ -55,6 +55,9 @@ small,footer,.muted,#status{font-size:12px;color:var(--muted)}
 #files button:hover{color:var(--fg)}
 #files .active:after{content:'';margin-left:auto;background:var(--accent);border-radius:50%;width:6px;height:6px;flex:none}
 .chap-num{font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);background:var(--field);border:1px solid var(--line);border-radius:5px;padding:3px 5px;min-width:24px;text-align:center;flex:none}
+.vol-head{font:600 10.5px/1.3 Inter,ui-sans-serif,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:10px 10px 4px;margin-top:4px;border-top:1px solid var(--line)}
+.vol-head:first-child{margin-top:0;border-top:0;padding-top:4px}
+.vol-sub{display:block;font:400 11px/1.3 Inter,ui-sans-serif,system-ui,sans-serif;text-transform:none;letter-spacing:0;opacity:.8;margin-top:2px}
 #files button.active .chap-num{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line));background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .tag{margin-left:auto;font-size:10.5px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px;flex:none}
 .navfoot{padding:12px 16px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -76,8 +79,14 @@ article{display:flex;flex-direction:column;min-height:0;min-width:0;background:r
 #heading{margin:0 0 26px;font:600 clamp(28px,3.2vw,38px)/1.22 Georgia,serif;letter-spacing:-.8px;color:var(--fg)}
 .prose{color:var(--body);font:18.5px/1.85 Georgia,serif;letter-spacing:.004em}
 .prose p{margin:0 0 1.25em;font-size:inherit;line-height:inherit;color:inherit;white-space:normal}
+.prose h1{margin:1.6em 0 .6em;font:600 26px/1.25 Georgia,serif;color:var(--fg);letter-spacing:-.4px}
 .prose h2{margin:2em 0 .65em;font:600 20px/1.35 Inter,ui-sans-serif,system-ui,sans-serif;color:var(--fg);letter-spacing:-.2px;padding-top:1em;border-top:1px solid var(--line)}
 .prose h3{margin:1.5em 0 .5em;font:600 13px/1.4 Inter,ui-sans-serif,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.prose h4{margin:1.25em 0 .45em;font:600 13px/1.4 Inter,ui-sans-serif,system-ui,sans-serif;color:var(--fg);letter-spacing:.01em}
+.prose table{width:100%;border-collapse:collapse;margin:1.25em 0;font:13.5px/1.5 Inter,ui-sans-serif,system-ui,sans-serif;display:block;overflow-x:auto}
+.prose th,.prose td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+.prose thead th{background:var(--field);color:var(--fg);font-weight:600}
+.prose tbody tr:nth-child(even){background:color-mix(in srgb,var(--field) 42%,transparent)}
 .prose blockquote{margin:1.1em 0;padding:12px 16px;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--soft) 28%,var(--side));border-radius:0 8px 8px 0;color:var(--fg);font-style:italic}
 .prose blockquote p{margin:0}
 .prose ul,.prose ol{margin:0 0 1.25em;padding-left:1.5em}
@@ -244,14 +253,30 @@ let files=[],project,current='',currentBody='',kind='chapters',amount=1,busy=fal
 const isChapter=f=>f.path.startsWith('manuscript/');
 const chapters=()=>files.filter(isChapter);
 const words=text=>(text.match(/\S+/g)||[]).length;
-function log(s){$('log').textContent=s}
+function log(s){const el=$('log');el.textContent=s;el.scrollTop=el.scrollHeight}
 function error(e){log(e.message);if(!main.classList.contains('tools')&&innerWidth<=1040)alert(e.message)}
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function inlineMd(s){
- return esc(s)
-  .replace(/`([^`]+)`/g,'<code>$1</code>')
+ const codes=[];
+ const tokenized=esc(s.replace(/\0/g,'')).replace(/`([^`]+)`/g,(_,c)=>{
+  codes.push('<code>'+c+'</code>');
+  return '\0C'+(codes.length-1)+'\0';
+ });
+ return tokenized
   .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
-  .replace(/\*([^*]+)\*/g,'<em>$1</em>');
+  .replace(/\*([^*]+)\*/g,'<em>$1</em>')
+  .replace(/\0C(\d+)\0/g,(_,i)=>codes[Number(i)]);
+}
+function splitTableRow(line){
+ let s=line.trim();
+ if(s.startsWith('|'))s=s.slice(1);
+ if(s.endsWith('|'))s=s.slice(0,-1);
+ return s.split('|').map(c=>c.trim());
+}
+function isTableSep(line){
+ if(!line.includes('|'))return false;
+ const cells=splitTableRow(line);
+ return cells.length>0&&cells.every(c=>/^:?-{2,}:?$/.test(c));
 }
 function renderMarkdown(md){
  const lines=md.split('\n'), out=[];
@@ -260,12 +285,27 @@ function renderMarkdown(md){
  const flushQuote=()=>{if(quote.length){out.push('<blockquote><p>'+inlineMd(quote.join(' '))+'</p></blockquote>');quote=[]}};
  const flushList=()=>{if(list.length){out.push('<'+listTag+'>'+list.map(x=>'<li>'+inlineMd(x)+'</li>').join('')+'</'+listTag+'>');list=[];listTag=''}};
  const flushAll=()=>{flushPara();flushQuote();flushList()};
- for(const raw of lines){
-  const line=raw.trim();
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i].trim();
   if(!line){flushAll();continue}
   if(/^---+$/.test(line)){flushAll();out.push('<hr>');continue}
-  const h=line.match(/^(#{2,3})\s+(.+)$/);
+  const h=line.match(/^(#{1,4})\s+(.+)$/);
   if(h){flushAll();out.push('<h'+h[1].length+'>'+inlineMd(h[2])+'</h'+h[1].length+'>');continue}
+  if(line.includes('|')&&i+1<lines.length&&isTableSep(lines[i+1])){
+   flushAll();
+   const heads=splitTableRow(line);
+   i+=2;
+   const rows=[];
+   while(i<lines.length){
+    const rowLine=lines[i].trim();
+    if(!rowLine||!rowLine.includes('|'))break;
+    rows.push(splitTableRow(rowLine));
+    i++;
+   }
+   i--;
+   out.push('<table><thead><tr>'+heads.map(c=>'<th>'+inlineMd(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+heads.map((_,idx)=>'<td>'+inlineMd(r[idx]||'')+'</td>').join('')+'</tr>').join('')+'</tbody></table>');
+   continue;
+  }
   if(line.startsWith('>')){flushPara();flushList();quote.push(line.replace(/^>\s?/,''));continue}
   const ul=line.match(/^[-*]\s+(.+)$/);
   if(ul){flushPara();flushQuote();if(listTag!=='ul'){flushList();listTag='ul'}list.push(ul[1]);continue}
@@ -284,8 +324,12 @@ function findPaired(path){
  if(path.startsWith('manuscript/')){
   const num=path.match(/(\d+)\.md$/)?.[1];
   if(!num)return null;
+  const re=new RegExp('^reports/'+num+'-(\\d+)\\.md$');
   const matches=files.filter(f=>f.path.startsWith('reports/'+num+'-'));
-  return matches.length?{path:matches[matches.length-1].path,label:'Continuity report',icon:'checklist'}:null;
+  if(!matches.length)return null;
+  const score=p=>{const m=p.match(re);return m?Number(m[1]):-1};
+  matches.sort((a,b)=>score(a.path)-score(b.path));
+  return {path:matches[matches.length-1].path,label:'Continuity report',icon:'checklist'};
  }
  const r=path.match(/^reports\/(\d+)-\d+\.md$/);
  if(r){
@@ -307,25 +351,49 @@ function setLiveState(active,text){
  st.classList.toggle('running',active);
  st.innerHTML=active?icon('spark')+' '+(text||'Generating…'):(!current?'':icon('check')+' Ready to review');
 }
+function volumeForChapter(num){
+ const vols=project?.volumes;
+ if(!vols||!vols.length||!num)return null;
+ const idx=vols.findIndex(v=>num>=v.start_chapter&&(v.end_chapter==null||num<=v.end_chapter));
+ return idx>=0?{index:idx+1,vol:vols[idx]}:null;
+}
 function update(){
  if(!cliActive&&!busy)setLiveState(false);
  $('count').textContent=current?words(currentBody).toLocaleString()+' words':'';
- $('position').textContent=current.startsWith('manuscript/')?'Chapter '+(chapters().findIndex(f=>f.path===current)+1)+' of '+chapters().length:current;
+ let pos=current;
+ if(current.startsWith('manuscript/')){
+  const chs=chapters(), idx=chs.findIndex(f=>f.path===current)+1;
+  const numMatch=current.match(/^manuscript\/0*(\d+)\.md$/);
+  const v=numMatch?volumeForChapter(Number(numMatch[1])):null;
+  pos=(v?'Volume '+v.index+' · ':'')+'Chapter '+idx+' of '+chs.length;
+ }
+ $('position').textContent=pos;
  $('export').disabled=!chapters().length;
 }
 function render(){
  const area=$('files');area.replaceChildren();
  for(const tab of ['chapters','sources'])$(tab).classList.toggle('active',tab===kind);
+ let lastVol='';
  for(const f of files.filter(f=>isChapter(f)===(kind==='chapters'))){
+  const numMatch=f.path.match(/^manuscript\/0*(\d+)\.md$/);
+  if(kind==='chapters'&&project?.volumes?.length){
+   const v=numMatch?volumeForChapter(Number(numMatch[1])):null;
+   const volKey=v?'v'+v.index:'other';
+   if(v&&volKey!==lastVol){
+    const vh=document.createElement('div');vh.className='vol-head';vh.textContent=v.vol.title;
+    if(v.vol.subtitle){const sub=document.createElement('span');sub.className='vol-sub';sub.textContent=v.vol.subtitle;vh.append(sub)}
+    area.append(vh);
+   }
+   lastVol=volKey;
+  }
   const b=document.createElement('button'),span=document.createElement('span');
   b.classList.toggle('active',current===f.path);
-  const numMatch=f.path.match(/^manuscript\/0*(\d+)\.md$/);
   if(isChapter(f)&&numMatch){
    const badge=document.createElement('span');
    badge.className='chap-num';badge.textContent=numMatch[1].padStart(2,'0');
    b.append(badge);
    const rawTitle=(f.heading&&!/^\d+$/.test(f.heading))?f.heading:'Chapter '+numMatch[1];
-   span.textContent=rawTitle.replace(/^Chapter\s+(?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve|\d+)\s*[:\-—]\s*/i,'');
+   span.textContent=rawTitle.replace(/^Chapter\s+(?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve|Thirteen|Fourteen|Fifteen|Sixteen|Seventeen|Eighteen|Nineteen|Twenty|[IVXLCDM]+|\d+)\s*[:\-—–]\s*/i,'');
   }else{
    b.innerHTML=icon(f.path.startsWith('reports/')?'checklist':f.path.startsWith('bible/')?'notebook':'folder');
    span.textContent=f.path.replace(/^(?:documents|reports|bible)\//,'');
@@ -423,6 +491,25 @@ async function syncExternal(){
   else if(!activity.error)log('Updated from CLI');
  }catch(e){/* The next poll retries while the CLI is busy. */}
 }
+async function pollRun(runId,job,old){
+ let state,pollErrs=0;
+ do{
+  await new Promise(r=>setTimeout(r,500));
+  try{
+   state=await api('run/'+runId);
+   pollErrs=0;
+   log((state.logs&&state.logs.length?state.logs.join('\n'):'')||'Queued…');
+  }catch(e){
+   if(++pollErrs>3)throw e;
+  }
+ }while(!state||state.status==='queued'||state.status==='running');
+ if(state.status==='failed')throw Error(state.error||'Generation failed');
+ await load();
+ const next=(state.output&&files.find(f=>f.path===state.output))
+  ||(old&&files.find(f=>!old.has(f.path)&&f.path.startsWith(job==='write'?'manuscript/':'reports/')))
+  ||(state.output?{path:state.output}:null);
+ if(next)await openFile(next.path);
+}
 async function run(job){
  if(busy)return;
  busy=true;$('write').disabled=$('report').disabled=$('audit').disabled=true;
@@ -431,12 +518,23 @@ async function run(job){
  const old=new Set(files.map(f=>f.path));
  try{
   const started=await api('run',{kind:job,task:$('task').value,chapters:amount});
-  let state;
-  do{await new Promise(r=>setTimeout(r,500));state=await api('run/'+started.id);log(state.logs.join('\n')||'Queued…')}while(state.status==='queued'||state.status==='running');
-  if(state.status==='failed')throw Error(state.error||'Generation failed');
-  await load();const next=files.find(f=>!old.has(f.path)&&f.path.startsWith(job==='write'?'manuscript/':'reports/'));
-  if(next)await openFile(next.path)
+  await pollRun(started.id,job,old);
  }catch(e){error(e);await load().catch(error)}
+ finally{busy=false;$('write').disabled=$('report').disabled=$('audit').disabled=false;setLiveState(false)}
+}
+async function reconnectRun(){
+ if(busy)return;
+ const runs=await api('runs').catch(()=>[]);
+ if(!Array.isArray(runs))return;
+ const active=runs.find(r=>r&&(r.status==='running'||r.status==='queued'));
+ if(!active)return;
+ busy=true;$('write').disabled=$('report').disabled=$('audit').disabled=true;
+ const job=active.kind||'write';
+ setLiveState(true,job==='audit'?'Auditing…':job==='report'?'Reporting…':'Drafting…');
+ log((active.logs&&active.logs.length?active.logs.join('\n'):'')||'Reconnected to active run…');
+ const old=new Set(files.map(f=>f.path));
+ try{await pollRun(active.id,job,old)}
+ catch(e){error(e);await load().catch(error)}
  finally{busy=false;$('write').disabled=$('report').disabled=$('audit').disabled=false;setLiveState(false)}
 }
 function step(n){
@@ -482,7 +580,7 @@ form.onsubmit=async e=>{
  const data=Object.fromEntries(new FormData(form));data.title=data.name;
  $('submit').disabled=true;
  try{
-  if(mode==='new'){const b=await api('books',data);location.href='/?book='+b.id;return}
+  if(mode==='new'){const b=await api('books',data);location.href='/?book='+encodeURIComponent(b.id);return}
   if(mode==='chapter'){const f=await api('chapter',data);await load();await openFile(f.path)}
   if(mode==='edit'){await api('brief',data);await load();if(current==='canon.toml')await openFile(current)}
   dialog.close()
@@ -496,6 +594,6 @@ $('export').onclick=async()=>{
 $('focus').onclick=()=>{$('focus').innerHTML=icon('expand')+(main.classList.toggle('focus')?'Exit focus':'Focus mode')};
 $('menu').onclick=()=>{main.classList.remove('tools');main.classList.toggle('menu')};
 $('tools').onclick=()=>{main.classList.remove('menu');main.classList.toggle('tools')};
-load().then(syncExternal).catch(error);
+load().then(reconnectRun).then(syncExternal).catch(error);
 setInterval(syncExternal,4000);
 </script></body></html>
