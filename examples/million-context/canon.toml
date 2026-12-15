@@ -1,3 +1,12 @@
 author = "Canon long-context demonstration"
 concept = "The Archive of Returning Names. A historical mystery assembled from a million-token primary-text library."
 style = "Clear literary prose with precise chronology, restrained dialogue, and chapters of 800 to 1200 words."
+
+[[volumes]]
+title = "Volume I: The Archive of Returning Names"
+start_chapter = 1
+end_chapter = 10
+
+[[volumes]]
+title = "Volume II: The Unrestored Enclosures"
+start_chapter = 11
