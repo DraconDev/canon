@@ -203,7 +203,7 @@ $('theme').onclick=()=>{
  const t=document.documentElement.dataset.theme==='dark'?'light':'dark';
  document.documentElement.dataset.theme=t;localStorage.setItem('canon-theme',t);theme()
 };
-let files=[],project,current='',prefix='',initialTitle='',amount=1,busy=false,ticket=0,workspaceSignature='';
+let files=[],project,current='',prefix='',initialTitle='',kind='chapters',amount=1,busy=false,ticket=0,workspaceSignature='';
 const isChapter=f=>f.path.startsWith('manuscript/');
 const chapters=()=>files.filter(isChapter);
 const words=text=>(text.match(/\S+/g)||[]).length;
