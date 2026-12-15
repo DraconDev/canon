@@ -104,7 +104,11 @@ async fn main() -> Result<()> {
             pump.await?;
             engine::cli_status(
                 &status_root,
-                if result.is_ok() { "Completed" } else { "Failed" },
+                if result.is_ok() {
+                    "Completed"
+                } else {
+                    "Failed"
+                },
                 false,
                 result.as_ref().err().map(|e| e.to_string()).as_deref(),
             );

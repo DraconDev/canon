@@ -274,7 +274,11 @@ async function load(){
 async function syncExternal(){
  if(busy)return;
  try{
-  const [nextProject,nextFiles]=await Promise.all([api('project'),api('files')]);
+  const [nextProject,nextFiles,activity]=await Promise.all([api('project'),api('files'),api('activity')]);
+  if(activity.running){
+   $('status').innerHTML=icon('spark')+' CLI generating';
+   log(activity.message||'CLI is working…');
+  }
   const signature=JSON.stringify([nextProject.stats,nextFiles.map(f=>[f.path,f.chars,f.heading])]);
   if(signature===workspaceSignature)return;
   workspaceSignature=signature;project=nextProject;files=nextFiles;
