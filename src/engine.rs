@@ -79,7 +79,10 @@ fn extract_json(raw: &str) -> &str {
                     return candidate;
                 }
             }
-            rest = &body_start[close + 3..];
+            let after_close = body_start[close..]
+                .find("```")
+                .map_or(body_start.len(), |i| close + i + 3);
+            rest = &body_start[after_close..];
         } else {
             break;
         }
@@ -664,5 +667,17 @@ mod tests {
         // Case mismatch and cross-paragraph breaks still fail
         assert!(cite(&files, "manuscript/0001.md", "\"don't look—'wait', he said.\"").is_err());
         assert!(cite(&files, "manuscript/0001.md", "he said.\" Next paragraph.").is_err());
+    }
+    #[test]
+    fn skips_indented_non_json_fence_with_unicode_whitespace() {
+        let raw = "```txt\nhello\n\u{2003}\u{2003}```\n\n```json\n{\"evidence\":[{\"claim\":\"ok\",\"path\":\"a\",\"quote\":\"day\"}],\"conflicts\":[]}\n```\n{trailing}";
+        let review = parse_review(raw).unwrap();
+        assert_eq!(review.evidence.len(), 1);
+        assert!(review.conflicts.is_empty());
+
+        let raw_unfenced = "```md\nnote\n\u{2003}```\n{\"evidence\":[{\"claim\":\"ok\",\"path\":\"a\",\"quote\":\"day\"}]}";
+        let review2 = parse_review(raw_unfenced).unwrap();
+        assert_eq!(review2.evidence.len(), 1);
+        assert!(review2.conflicts.is_empty());
     }
 }
