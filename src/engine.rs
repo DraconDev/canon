@@ -148,15 +148,56 @@ fn parse_review(raw: &str) -> Result<Review> {
         conflicts,
     })
 }
+fn matches_line_wrapped(hay: &str, needle: &str) -> bool {
+    let mut h = hay.chars().peekable();
+    for n in needle.chars() {
+        if n == ' ' {
+            let mut matched_space = false;
+            while matches!(h.peek(), Some(' ' | '\t')) {
+                h.next();
+                matched_space = true;
+            }
+            if matches!(h.peek(), Some('\r' | '\n')) {
+                if h.peek() == Some(&'\r') {
+                    h.next();
+                }
+                if h.peek() != Some(&'\n') {
+                    return false;
+                }
+                h.next();
+                while matches!(h.peek(), Some(' ' | '\t')) {
+                    h.next();
+                }
+                if matches!(h.peek(), Some('\r' | '\n') | None) {
+                    return false;
+                }
+                matched_space = true;
+            }
+            if !matched_space {
+                return false;
+            }
+        } else if h.next() != Some(n) {
+            return false;
+        }
+    }
+    true
+}
+fn find_quote_offset(text: &str, quote: &str) -> Option<usize> {
+    if let Some(offset) = text.find(quote) {
+        return Some(offset);
+    }
+    let first = quote.split(' ').next().filter(|s| !s.is_empty())?;
+    text.match_indices(first)
+        .map(|(offset, _)| offset)
+        .find(|&offset| matches_line_wrapped(&text[offset..], quote))
+}
 fn cite(s: &[Source], p: &str, q: &str) -> Result<String> {
     let f = s
         .iter()
         .find(|f| f.path == p)
         .with_context(|| format!("Unknown source {p}"))?;
     ensure!(!q.trim().is_empty(), "Empty quotation");
-    let offset = f
-        .text
-        .find(q)
+    let offset = find_quote_offset(&f.text, q)
         .with_context(|| format!("Quotation missing from {p}: {q}"))?;
     let line = f.text[..offset].bytes().filter(|&b| b == b'\n').count() + 1;
     Ok(format!(
@@ -416,11 +457,27 @@ mod tests {
     }
     #[test]
     fn literal_evidence_only() {
-        let files = [Source {
-            path: "a".into(),
-            text: "α\nprecise detail".into(),
-        }];
+        let files = [
+            Source {
+                path: "a".into(),
+                text: "α\nprecise detail".into(),
+            },
+            Source {
+                path: "gutenberg".into(),
+                text: "line1\r\n“Take nothing on its looks; take\r\neverything on evidence.”\r\n\r\nnext paragraph".into(),
+            },
+        ];
         assert!(cite(&files, "a", "precise detail").unwrap().contains("a:2"));
+        assert!(
+            cite(
+                &files,
+                "gutenberg",
+                "Take nothing on its looks; take everything on evidence."
+            )
+            .unwrap()
+            .contains("gutenberg:2")
+        );
+        assert!(cite(&files, "gutenberg", "evidence.” next paragraph").is_err());
         for (p, q) in [("a", ""), ("a", "Precise detail"), ("b", "detail")] {
             assert!(cite(&files, p, q).is_err())
         }
