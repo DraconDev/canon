@@ -55,8 +55,10 @@ small,footer,.muted,#status{font-size:12px;color:var(--muted)}
 #files button:hover{color:var(--fg)}
 #files .active:after{content:'';margin-left:auto;background:var(--accent);border-radius:50%;width:6px;height:6px;flex:none}
 .chap-num{font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);background:var(--field);border:1px solid var(--line);border-radius:5px;padding:3px 5px;min-width:24px;text-align:center;flex:none}
-.vol-head{font:600 10.5px/1.3 Inter,ui-sans-serif,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:10px 10px 4px;margin-top:4px;border-top:1px solid var(--line)}
-.vol-head:first-child{margin-top:0;border-top:0;padding-top:4px}
+.vol-head{width:100%;justify-content:space-between;font:600 10.5px/1.3 Inter,ui-sans-serif,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:10px 10px 6px;margin-top:6px;border-top:1px solid var(--line);border-radius:0;text-align:left;white-space:normal}
+.vol-head:hover{background:color-mix(in srgb,var(--hover) 60%,transparent);color:var(--fg)}
+.vol-head:first-child{margin-top:0;border-top:0;padding-top:6px}
+.vol-meta{font:500 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);flex:none}
 .vol-sub{display:block;font:400 11px/1.3 Inter,ui-sans-serif,system-ui,sans-serif;text-transform:none;letter-spacing:0;opacity:.8;margin-top:2px}
 #files button.active .chap-num{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line));background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .tag{margin-left:auto;font-size:10.5px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px;flex:none}
@@ -76,6 +78,7 @@ article{display:flex;flex-direction:column;min-height:0;min-width:0;background:r
 #status.running svg{color:var(--accent)}
 .reader-scroll{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .canvas{margin:0 auto;width:min(100%,780px);padding:clamp(34px,5.5vh,72px) clamp(26px,5vw,64px) 64px}
+.eyebrow{margin:0 0 10px;font:600 11px/1.3 Inter,ui-sans-serif,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.1em;color:var(--accent)}
 #heading{margin:0 0 26px;font:600 clamp(28px,3.2vw,38px)/1.22 Georgia,serif;letter-spacing:-.8px;color:var(--fg)}
 .prose{color:var(--body);font:18.5px/1.85 Georgia,serif;letter-spacing:.004em}
 .prose p{margin:0 0 1.25em;font-size:inherit;line-height:inherit;color:inherit;white-space:normal}
@@ -92,11 +95,19 @@ article{display:flex;flex-direction:column;min-height:0;min-width:0;background:r
 .prose ul,.prose ol{margin:0 0 1.25em;padding-left:1.5em}
 .prose li{margin:.35em 0}
 .prose code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);border:1px solid var(--line);border-radius:5px;padding:2px 6px;color:var(--accent)}
-.prose hr{border:0;border-top:1px solid var(--line);margin:2em 0}
+.cite-link{display:inline;padding:0;margin:0;border:0;background:none;border-radius:5px;font:inherit;vertical-align:baseline}
+.cite-link:hover{background:none}
+.cite-link code{cursor:pointer;transition:border-color .14s ease,background .14s ease;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 45%,transparent);text-underline-offset:3px}
+.cite-link:hover code{border-color:var(--accent);background:color-mix(in srgb,var(--soft) 55%,var(--code))}
+.cited-line,.cited-block{background:color-mix(in srgb,var(--accent) 16%,transparent);border-radius:6px;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent);color:var(--fg)}
+.prose hr{border:0;margin:2.2em 0;text-align:center;color:var(--muted);height:auto}
+.prose hr:after{content:'*   *   *';font:400 14px/1 Georgia,serif;letter-spacing:.35em;opacity:.75}
 .raw-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:13.5px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--body)}
 .empty-state{color:var(--muted);font-size:15px;padding-top:20px}
-footer{border-top:1px solid var(--line);height:42px;padding:0 22px;flex:none;gap:16px;background:color-mix(in srgb,var(--side) 65%,var(--bg))}
+footer{border-top:1px solid var(--line);height:42px;padding:0 22px;flex:none;gap:14px;background:color-mix(in srgb,var(--side) 65%,var(--bg))}
 footer button{font-size:12px;color:var(--muted);padding:5px 8px}
+.nav-step{display:flex;align-items:center;gap:4px}
+.nav-step button{padding:3px 7px;border:1px solid var(--line);background:var(--field);font-size:12px;border-radius:6px}
 h2,h3,p{margin:0}
 h2{font-size:15.5px;letter-spacing:-.2px}
 h2 svg{color:var(--accent);width:18px;height:18px}
@@ -168,17 +179,19 @@ main.focus nav,main.focus aside{display:none}
 <article>
 <div class="bar">
 <div class="bar-meta"><span id="artifactLabel">Generated artifact</span><span id="artifactPath"></span></div>
+<button id="citeBack" class="pill-btn push" hidden></button>
 <button id="pairedLink" class="pill-btn push" hidden></button>
 <span id="status" class="push"></span>
 </div>
 <div class="reader-scroll" id="readerScroll">
 <div class="canvas">
+<div id="eyebrow" class="eyebrow" hidden></div>
 <h1 id="heading" hidden></h1>
 <div id="prose" class="prose"></div>
 <pre id="rawText" class="raw-text" hidden></pre>
 </div>
 </div>
-<footer><span id="count"></span><span id="position"></span><button class="push" id="focus" data-icon="expand">Focus mode</button></footer>
+<footer><span id="count"></span><span id="position"></span><span class="nav-step"><button id="prevChap" title="Previous chapter (Alt+Left)" hidden>‹ Prev</button><button id="nextChap" title="Next chapter (Alt+Right)" hidden>Next ›</button></span><button class="push" id="focus" data-icon="expand">Focus mode</button></footer>
 </article>
 <aside>
 <section>

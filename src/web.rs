@@ -99,25 +99,38 @@ pub async fn serve(root: PathBuf, host: String, port: u16) -> Result<()> {
     Ok(())
 }
 
-pub async fn launch(root: PathBuf) -> Result<()> {
+async fn workspace_up(url: &str) -> bool {
+    let Ok(client) = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(3))
+        .build()
+    else {
+        return false;
+    };
+    matches!(
+        client.get(format!("{url}/api/project")).send().await,
+        Ok(res) if res.status().is_success() && res.headers().contains_key("x-canon-workspace")
+    )
+}
+
+pub async fn launch(mut root: PathBuf) -> Result<()> {
     if root == Path::new(".") && !root.join("canon.toml").exists() {
-        let url = "http://127.0.0.1:43127";
-        if let Ok(res) = reqwest::Client::builder()
-            .no_proxy()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(std::time::Duration::from_secs(3))
-            .build()?
-            .get(format!("{url}/api/project"))
-            .send()
-            .await
-            && res.status().is_success()
-            && res.headers().contains_key("x-canon-workspace")
-        {
-            return open_browser(url);
+        let example = PathBuf::from("examples/million-context");
+        if example.join("canon.toml").exists() {
+            if workspace_up("http://127.0.0.1:35238").await {
+                return open_browser("http://127.0.0.1:35238");
+            }
+            root = example;
+        } else {
+            let url = "http://127.0.0.1:43127";
+            if workspace_up(url).await {
+                return open_browser(url);
+            }
+            anyhow::bail!(
+                "Start the local workspace with ./scripts/workspace or specify a project with canon -p PATH"
+            );
         }
-        anyhow::bail!(
-            "Start the local workspace with ./scripts/workspace or specify a project with canon -p PATH"
-        );
     }
     project::book(&root).context("Choose an initialized Canon project")?;
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?;
