@@ -103,4 +103,22 @@ async fn persistent_editor() {
         .unwrap();
     assert_eq!(data["text"], "edited");
     assert_eq!(fs::read_to_string(root.join(path)).unwrap(), "edited");
+
+    let activity_dir = root.join(".canon");
+    fs::create_dir_all(&activity_dir).unwrap();
+    fs::write(
+        activity_dir.join("cli-status.json"),
+        json!({"pid": 999_999_999u64, "running": true, "message": "Drafting", "logs": ["Drafting"]})
+            .to_string(),
+    )
+    .unwrap();
+    let activity: Value = client
+        .get(format!("{url}/api/activity"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(activity["running"], false);
 }

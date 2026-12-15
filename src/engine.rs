@@ -9,13 +9,7 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub fn cli_status(
-    root: &Path,
-    message: &str,
-    running: bool,
-    error: Option<&str>,
-    logs: &[String],
-) {
+pub fn cli_status(root: &Path, message: &str, running: bool, error: Option<&str>, logs: &[String]) {
     let dir = root.join(".canon");
     if fs::create_dir_all(&dir).is_ok() {
         let value = serde_json::json!({
@@ -48,11 +42,22 @@ struct Review {
     evidence: Vec<Evidence>,
     conflicts: Vec<Conflict>,
 }
+fn extract_json(raw: &str) -> &str {
+    let trimmed = raw.trim();
+    if let Some(start) = trimmed.find('{')
+        && let Some(end) = trimmed.rfind('}')
+        && end >= start
+    {
+        return &trimmed[start..=end];
+    }
+    trimmed
+}
 fn parse_review(raw: &str) -> Result<Review> {
-    if let Ok(review) = serde_json::from_str(raw) {
+    let json = extract_json(raw);
+    if let Ok(review) = serde_json::from_str(json) {
         return Ok(review);
     }
-    let value: serde_json::Value = serde_json::from_str(raw)?;
+    let value: serde_json::Value = serde_json::from_str(json)?;
     let mut evidence = Vec::new();
     if let Some(items) = value.get("evidence").and_then(|v| v.as_array()) {
         for item in items {
@@ -428,5 +433,28 @@ mod tests {
             text: "day".into(),
         }];
         assert!(r.report(&files).is_err());
+    }
+    #[test]
+    fn parses_fenced_review_json() {
+        let raw = "```json\n{\"evidence\":[{\"claim\":\"ok\",\"path\":\"a\",\"quote\":\"day\"}],\"conflicts\":[]}\n```";
+        let review = parse_review(raw).unwrap();
+        assert_eq!(review.evidence.len(), 1);
+        assert!(review.conflicts.is_empty());
+    }
+    #[test]
+    fn writes_cli_status_atomically() {
+        let dir = tempfile::tempdir().unwrap();
+        let logs = vec![
+            "Drafting 0001.md".into(),
+            "2500000 input · 4000 output tokens".into(),
+        ];
+        cli_status(dir.path(), "Checking continuity…", true, None, &logs);
+        let saved: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.path().join(".canon/cli-status.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(saved["running"], true);
+        assert_eq!(saved["message"], "Checking continuity…");
+        assert_eq!(saved["logs"].as_array().unwrap().len(), 2);
     }
 }
