@@ -6,7 +6,7 @@
 
 On Linux, run `./scripts/workspace install` once, then open **Canon** from the application menu or run `canon`.
 
-Contest entry (SubQ Contextmaxxing, deadline 2026-12-15 11:59pm PT) — targeting **Best Document Intelligence** ($5,000: half cash / half credits), with Grand Prize ($20,000) spectacle eligibility.
+Contest entry (SubQ Contextmaxxing, deadline 2026-12-15 11:59pm PT), targeting **Best Document Intelligence** ($5,000: half cash / half credits), with Grand Prize ($20,000) spectacle eligibility.
 
 ## The idea in one line
 
@@ -20,7 +20,7 @@ Savant flags possible contradictions. Canon checks each returned quotation again
 
 In `examples/million-context` (*The Archive of Returning Names*):
 
-- **Corpus & project context:** 14 complete public-domain novels in `documents/` (**1,594,675 words**), plus `canon.toml`, `bible/brief.md`, `bible/volume-2.md`, `bible/volume-3.md`, and 20 chapters — **38 source files · 9,214,114 characters · ~2,303,529 source tokens (estimate)**.
+- **Corpus & project context:** 14 complete public-domain novels in `documents/` (**1,594,675 words**), plus `canon.toml`, `bible/brief.md`, `bible/volume-2.md`, `bible/volume-3.md`, and 20 chapters (**38 source files · 9,214,114 characters · ~2,303,529 source tokens estimated**).
 - **Volume I (`Volume I: The Archive of Returning Names`, chapters 1–10):** `manuscript/0001.md`–`0010.md` (**15,291 words**).
 - **Volume II (`Volume II: The Unrestored Enclosures`, chapters 11–14):** `manuscript/0011.md`–`0014.md` (**5,987 words**), closing Volume I’s remaining torn-page register entries and unrestored enclosures against previously unused novels (*Crime and Punishment*, *Jane Eyre*, *Frankenstein*, *Adventures of Huckleberry Finn*).
 - **Volume III (`Volume III: The Remaining Witnesses`, chapters 15–20):** `manuscript/0015.md`–`0020.md` (**9,027 words**; **30,305 words** total across all 20 chapters), integrating the remaining novels (*War of the Worlds*, *Alice’s Adventures in Wonderland*, *Tom Sawyer*, *Sherlock Holmes*, *Metamorphosis*, *Moby-Dick*, *Pride and Prejudice*, *The Time Machine*) through the Old Bailey trial and 414-volume catalogue finale.
@@ -31,7 +31,7 @@ Canon is independent of Pi and contains no private AI Auto Writer code.
 ## Demo script
 
 1. Token counter: `manuscript + bible = N tokens, one request`
-2. The planted callback: chapter 28's payoff honouring chapter 1's throwaway line — visible on screen
+2. The planted callback: chapter 28's payoff honouring chapter 1's throwaway line, visible on screen
 3. Next-chapter draft + consistency certificate (claim → manuscript source)
 4. Continuity audit mode: existing chapters checked against the bible; contradictions cited
 
@@ -47,7 +47,7 @@ The same engine serves any long-form text that must not contradict its record: m
 - [x] Next-chapter generation demo
 - [x] Public repo with Savant's role documented
 - [ ] Demo video/screenshots and X post tagging @subquadratic `#BuiltWithSavant #contest`
-- [ ] Entry form at subq.ai/contextmax — fields: full name, email, X handle, country of residence, X post link, repo link, team members, 18+ confirmation + rules agreement. Entry counts only when post AND form both in. Deadline 2026-12-15 11:59pm PT
+- [ ] Entry form at subq.ai/contextmax (fields: full name, email, X handle, country of residence, X post link, repo link, team members, 18+ confirmation + rules agreement). Entry counts only when post AND form both in. Deadline 2026-12-15 11:59pm PT
 
 ## Rules facts (verified 2026-12-12, subq.ai/contextmax/rules)
 
