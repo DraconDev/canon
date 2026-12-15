@@ -5,6 +5,7 @@ mod web;
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 use project::Book;
+use std::io::Write;
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -99,8 +100,11 @@ async fn main() -> Result<()> {
             let pump_root = status_root.clone();
             let pump = tokio::spawn(async move {
                 let mut logs = Vec::new();
+                let mut stdout_open = true;
                 while let Some(line) = rx.recv().await {
-                    println!("{line}");
+                    if stdout_open && writeln!(std::io::stdout(), "{line}").is_err() {
+                        stdout_open = false;
+                    }
                     logs.push(line.clone());
                     if logs.len() > 8 {
                         logs.remove(0);
