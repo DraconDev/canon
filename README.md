@@ -77,7 +77,7 @@ canon -p examples/tide-ledger audit
 canon generate --sources examples/records --output /tmp/policy-report.md
 ```
 
-The browser polls the project every few seconds. New chapters, reports, word counts, and audit results appear without restarting the page. The CLI remains suitable for scripts and scheduled runs, while the browser remains the place to inspect generated artifacts.
+The browser polls the project every few seconds. New chapters, reports, word counts, and audit results appear without restarting the page. While the CLI is running, the browser shows a live CLI activity state and its latest stage. The CLI remains suitable for scripts and scheduled runs, while the browser remains the place to inspect generated artifacts.
 
 ### Automation
 
