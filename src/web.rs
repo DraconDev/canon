@@ -123,6 +123,7 @@ fn router(root: PathBuf, address: String) -> Router {
         .route("/api/chapter", post(new_chapter))
         .route("/api/export", get(export))
         .route("/api/project", get(project_info))
+        .route("/api/activity", get(activity))
         .route("/api/files", get(files))
         .route("/api/file", get(file))
         .route("/api/save", post(save))
@@ -235,6 +236,15 @@ async fn library(State(state): State<AppState>) -> Result<impl IntoResponse, Api
         }
     }
     Ok(Json(books))
+}
+async fn activity(State(state): State<AppState>) -> Result<impl IntoResponse, ApiRejection> {
+    let path = state.root.join(".canon/cli-status.json");
+    if !path.exists() {
+        return Ok(Json(serde_json::json!({"running":false,"message":""})));
+    }
+    let body = fs::read_to_string(path).context("Cannot read CLI activity")?;
+    let value: serde_json::Value = serde_json::from_str(&body).context("Invalid CLI activity")?;
+    Ok(Json(value))
 }
 #[derive(Deserialize)]
 struct Brief {

@@ -92,6 +92,8 @@ async fn main() -> Result<()> {
                 Job::Generate { sources, .. } => sources.clone(),
                 _ => cli.project,
             };
+            let status_root = root.clone();
+            engine::cli_status(&status_root, "Starting", true, None);
             let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
             let pump = tokio::spawn(async move {
                 while let Some(line) = rx.recv().await {
@@ -100,6 +102,12 @@ async fn main() -> Result<()> {
             });
             let result = engine::execute(root, job, tx).await;
             pump.await?;
+            engine::cli_status(
+                &status_root,
+                if result.is_ok() { "Completed" } else { "Failed" },
+                false,
+                result.as_ref().err().map(|e| e.to_string()).as_deref(),
+            );
             result
         }
     }

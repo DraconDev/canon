@@ -6,7 +6,16 @@ use crate::{
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
 use std::env;
+use std::fs;
 use std::path::{Path, PathBuf};
+
+pub fn cli_status(root: &Path, message: &str, running: bool, error: Option<&str>) {
+    let dir = root.join(".canon");
+    if fs::create_dir_all(&dir).is_ok() {
+        let value = serde_json::json!({"running":running,"message":message,"error":error});
+        let _ = fs::write(dir.join("cli-status.json"), value.to_string());
+    }
+}
 
 #[derive(Deserialize)]
 struct Evidence {
