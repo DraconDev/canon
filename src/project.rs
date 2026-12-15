@@ -24,6 +24,7 @@ pub struct Volume {
 #[derive(Deserialize, Default)]
 struct CanonMeta {
     #[serde(default)]
+    #[allow(dead_code)]
     title: Option<String>,
     #[serde(default)]
     volumes: Vec<Volume>,
@@ -103,6 +104,7 @@ pub fn volumes(root: &Path) -> Result<Vec<Volume>> {
     }
     Ok(meta.volumes)
 }
+#[allow(dead_code)]
 pub fn title(root: &Path) -> Result<String> {
     let raw = read_canon_toml(root)?;
     let meta: CanonMeta = toml::from_str(&raw)?;
