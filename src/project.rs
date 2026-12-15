@@ -12,11 +12,33 @@ pub struct Book {
     pub style: String,
     pub concept: String,
 }
+#[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct Volume {
+    pub title: String,
+    #[serde(default)]
+    pub subtitle: String,
+    pub start_chapter: usize,
+    #[serde(default)]
+    pub end_chapter: Option<usize>,
+}
+#[derive(Deserialize, Default)]
+struct CanonMeta {
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    volumes: Vec<Volume>,
+}
+fn read_canon_toml(root: &Path) -> Result<String> {
+    let path = root.join("canon.toml");
+    ensure!(!path.is_symlink(), "Linked canon.toml is unavailable");
+    fs::read_to_string(&path).context("Open a Canon project or run canon init first")
+}
 pub fn save(path: &Path, body: &str) -> Result<()> {
     let dir = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
+    fs::create_dir_all(dir)?;
     let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
     tmp.write_all(body.as_bytes())?;
     tmp.persist_noclobber(path).with_context(|| {
@@ -32,10 +54,12 @@ pub fn replace(path: &Path, body: &str) -> Result<()> {
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
+    fs::create_dir_all(dir)?;
     let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
     tmp.write_all(body.as_bytes())?;
     tmp.flush()?;
-    std::fs::rename(tmp.path(), path)
+    tmp.persist(path)
+        .map_err(|e| anyhow::Error::from(e.error))
         .with_context(|| format!("Cannot replace {}", path.display()))?;
     Ok(())
 }
@@ -51,10 +75,52 @@ pub fn init(root: &Path, b: Book) -> Result<()> {
     save(&root.join("canon.toml"), &toml::to_string_pretty(&b)?)
 }
 pub fn book(root: &Path) -> Result<Book> {
-    Ok(toml::from_str(
-        &fs::read_to_string(root.join("canon.toml"))
-            .context("Open a Canon project or run canon init first")?,
-    )?)
+    Ok(toml::from_str(&read_canon_toml(root)?)?)
+}
+pub fn volumes(root: &Path) -> Result<Vec<Volume>> {
+    let raw = read_canon_toml(root)?;
+    let meta: CanonMeta = toml::from_str(&raw)?;
+    let mut prev_end: Option<usize> = None;
+    let mut had_open_end = false;
+    for vol in &meta.volumes {
+        ensure!(!vol.title.trim().is_empty(), "Volume title cannot be empty");
+        ensure!(vol.start_chapter >= 1, "Volume start_chapter must be >= 1");
+        ensure!(
+            vol.end_chapter.is_none_or(|e| e >= vol.start_chapter),
+            "Volume end_chapter must be >= start_chapter"
+        );
+        ensure!(!had_open_end, "Only the final volume may omit end_chapter");
+        if let Some(pe) = prev_end {
+            ensure!(
+                vol.start_chapter > pe,
+                "Volumes must be strictly ordered and non-overlapping"
+            );
+        }
+        prev_end = vol.end_chapter;
+        if vol.end_chapter.is_none() {
+            had_open_end = true;
+        }
+    }
+    Ok(meta.volumes)
+}
+pub fn title(root: &Path) -> Result<String> {
+    let raw = read_canon_toml(root)?;
+    let meta: CanonMeta = toml::from_str(&raw)?;
+    let book: Book = toml::from_str(&raw)?;
+    let candidate = meta
+        .title
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            book.concept
+                .split('.')
+                .next()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+        })
+        .unwrap_or("Untitled");
+    Ok(candidate.chars().take(100).collect())
 }
 #[derive(Serialize, PartialEq)]
 pub struct Source {
