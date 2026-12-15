@@ -278,7 +278,7 @@ function splitTableRow(line){
  const cells=[];
  let cur='';
  for(let i=0;i<s.length;i++){
-  if(s[i]==='\\'&&i+1<s.length&&(s[i+1]==='|'||s[i+1]==='\\')){cur+=s[i+1]==='|'?'|':'\\\\';i++}
+  if(s[i]==='\\'&&i+1<s.length&&(s[i+1]==='|'||s[i+1]==='\\')){cur+=s[i+1]==='|'?'|':'\\';i++}
   else if(s[i]==='|'){cells.push(cur.trim());cur=''}
   else{cur+=s[i]}
  }
