@@ -403,7 +403,7 @@ pub async fn execute(root: PathBuf, job: Job, log: Log) -> Result<()> {
         } else {
             name.to_str().unwrap()
         };
-        for attempt in 0..2 {
+        for attempt in 0..3 {
             let draft = m.ask(&s, &prompt).await?;
             say("Checking continuity and quotations…".into());
             s.push(Source {
@@ -413,7 +413,7 @@ pub async fn execute(root: PathBuf, job: Job, log: Log) -> Result<()> {
             let (report, conflict) = review(&m, &s, &format!("new draft {target}")).await?;
             let file = s.pop().unwrap();
             if conflict {
-                if attempt == 0 {
+                if attempt < 2 {
                     say("Revising conflicts…".into());
                     prompt += &format!(
                         "\nRevise this draft:\n{}\nResolve these issues:\n{report}",
