@@ -188,9 +188,23 @@ fn parse_review(raw: &str) -> Result<Review> {
         conflicts,
     })
 }
-fn matches_line_wrapped(hay: &str, needle: &str) -> bool {
+fn norm_quote_char(c: char) -> char {
+    match c {
+        '’' | '‘' => '\'',
+        '“' | '”' => '"',
+        _ => c,
+    }
+}
+fn matches_line_wrapped(hay: &str, needle: &str, normalize_quotes: bool) -> bool {
+    let norm = |c: char| {
+        if normalize_quotes {
+            norm_quote_char(c)
+        } else {
+            c
+        }
+    };
     let mut h = hay.chars().peekable();
-    for n in needle.chars() {
+    for n in needle.chars().map(norm) {
         if n == ' ' {
             let mut matched_space = false;
             while matches!(h.peek(), Some(' ' | '\t')) {
@@ -216,33 +230,55 @@ fn matches_line_wrapped(hay: &str, needle: &str) -> bool {
             if !matched_space {
                 return false;
             }
-        } else if h.next() != Some(n) {
+        } else if h.next().map(norm) != Some(n) {
             return false;
         }
     }
     true
 }
 fn find_quote_offset(text: &str, quote: &str) -> Option<usize> {
-    if let Some(offset) = text.find(quote) {
+    let needle = quote.trim();
+    if needle.is_empty() {
+        return None;
+    }
+    if let Some(offset) = text.find(needle) {
         return Some(offset);
     }
-    let first = quote.split(' ').next().filter(|s| !s.is_empty())?;
-    text.match_indices(first)
+    let first = needle.split(' ').next().filter(|s| !s.is_empty())?;
+    if let Some(offset) = text
+        .match_indices(first)
         .map(|(offset, _)| offset)
-        .find(|&offset| matches_line_wrapped(&text[offset..], quote))
+        .find(|&offset| matches_line_wrapped(&text[offset..], needle, false))
+    {
+        return Some(offset);
+    }
+    let first_norm = needle.chars().next().map(norm_quote_char)?;
+    text.char_indices()
+        .filter(|&(_, ch)| norm_quote_char(ch) == first_norm)
+        .map(|(offset, _)| offset)
+        .find(|&offset| matches_line_wrapped(&text[offset..], needle, true))
 }
 fn cite(s: &[Source], p: &str, q: &str) -> Result<String> {
+    let mut p_norm = p;
+    while let Some(stripped) = p_norm
+        .strip_prefix("./")
+        .or_else(|| p_norm.strip_prefix('/'))
+    {
+        p_norm = stripped;
+    }
     let f = s
         .iter()
         .find(|f| f.path == p)
+        .or_else(|| s.iter().find(|f| f.path == p_norm))
         .with_context(|| format!("Unknown source {p}"))?;
     ensure!(!q.trim().is_empty(), "Empty quotation");
     let offset = find_quote_offset(&f.text, q)
         .with_context(|| format!("Quotation missing from {p}: {q}"))?;
     let line = f.text[..offset].bytes().filter(|&b| b == b'\n').count() + 1;
     Ok(format!(
-        "\n\n> {}\n\n— `{p}:{line}`",
-        q.replace('\n', "\n> ")
+        "\n\n> {}\n\n— `{}:{line}`",
+        q.replace('\n', "\n> "),
+        f.path
     ))
 }
 // Index complete sentences from the draft, then scan the originals once.
@@ -311,16 +347,16 @@ fn fallback_review(s: &[Source], target: &str, reason: &str) -> Result<(String, 
     Ok((report, false))
 }
 async fn review(m: &Model, s: &[Source], target: &str) -> Result<(String, bool)> {
-    let mut task = format!(
-        "Audit {target}. Identify contradictions in chronology, voice, identities and rules. For a new draft only flag conflicts introduced by it. Give one or two factual evidence items from original sources, excluding the new draft. Distinguish creative inventions from contradictions. For a conflict provide both passages. Use exact paths and short literal contiguous quotes copied character for character. Keep the JSON concise. Provide at least one evidence item or conflict."
+    let base_task = format!(
+        "Audit {target}. Identify contradictions in chronology, voice, identities and rules. For a new draft only flag conflicts introduced by it. Give one or two factual evidence items from original sources, excluding the new draft. Distinguish creative inventions from contradictions. For a conflict provide both passages. Use exact paths and short literal contiguous quotes copied character for character. Keep the JSON concise. Provide at least one evidence item or conflict. Return only JSON with exactly these keys: {{\"evidence\":[{{\"claim\":\"short fact\",\"path\":\"source filename\",\"quote\":\"exact short phrase\"}}],\"conflicts\":[]}}. Each conflict requires issue, path, quote, other_path and other_quote strings. Quotes must be on one line. Use [] for absent items."
     );
-    task.push_str(r#" Return only JSON with exactly these keys: {"evidence":[{"claim":"short fact","path":"source filename","quote":"exact short phrase"}],"conflicts":[]}. Each conflict requires issue, path, quote, other_path and other_quote strings. Quotes must be on one line. Use [] for absent items."#);
-    for i in 0..2 {
+    let mut task = base_task.clone();
+    for i in 0..3 {
         let raw = match m.ask(s, &task).await {
             Ok(raw) => raw,
-            Err(e) if i == 0 => {
-                task += &format!(
-                    " Retry with one concise valid JSON object. Previous review error: {e}"
+            Err(e) if i < 2 => {
+                task = format!(
+                    "{base_task} Retry with one concise valid JSON object. Previous review error: {e}"
                 );
                 continue;
             }
@@ -343,7 +379,9 @@ async fn review(m: &Model, s: &[Source], target: &str) -> Result<(String, bool)>
         });
         match checked {
             Ok(result) => return Ok(result),
-            Err(e) if i == 0 => task += &format!(" Retry. Correct this citation error: {e}"),
+            Err(e) if i < 2 => {
+                task = format!("{base_task} Retry. Correct this citation error: {e}");
+            }
             Err(e) if env::var_os("CANON_REVIEW_FALLBACK").is_some() => {
                 return fallback_review(s, target, &e.to_string());
             }
@@ -367,23 +405,21 @@ pub async fn generate_report(root: PathBuf, task: String, log: Log) -> Result<Pa
         "Produce a detailed, source-grounded Markdown report from the complete project context. Preserve important exceptions, connect evidence across files, and cite source paths inline. Do not write fiction or a chapter. Task: {task}"
     );
     let report = model.ask(&sources, &prompt).await?;
-    let path = (1..)
-        .map(|n| root.join("reports").join(format!("report-{n}.md")))
-        .find(|path| !path.exists())
-        .context("Cannot choose a report output path")?;
+    let path = report_path(&root, "report");
     save(&path, &report)?;
+    let rel = path.strip_prefix(&root).unwrap_or(&path).to_path_buf();
     let _ = log.send(format!("Saved {}", path.display()));
-    Ok(path)
+    Ok(rel)
 }
 
-pub async fn execute(root: PathBuf, job: Job, log: Log) -> Result<()> {
+pub async fn execute_run(root: PathBuf, job: Job, log: Log) -> Result<Option<PathBuf>> {
     let say = |v: String| {
         let _ = log.send(v);
     };
     if let Job::Compile { output } = job {
         compile(&root, &output)?;
         say(format!("Compiled {}", output.display()));
-        return Ok(());
+        return Ok(None);
     }
     let docs = matches!(job, Job::Generate { .. });
     let mut s = sources(&root, !docs)?;
@@ -392,31 +428,45 @@ pub async fn execute(root: PathBuf, job: Job, log: Log) -> Result<()> {
         for f in s {
             say(f.path)
         }
-        return Ok(());
+        return Ok(None);
     }
+    let vols = if docs { Vec::new() } else { volumes(&root)? };
     let m = Model::new(log.clone())?;
     let (count, task, document) = match job {
         Job::Audit => {
             say("Auditing manuscript…".into());
-            let (report, _) = review(
-                &m,
-                &s,
-                "the whole manuscript against the bible and documents",
-            )
-            .await?;
+            let target = if vols.is_empty() {
+                "the whole manuscript against the bible and documents".to_string()
+            } else {
+                let labels: Vec<String> = vols
+                    .iter()
+                    .map(|v| match v.end_chapter {
+                        Some(end) => format!("{} (chapters {}–{})", v.title, v.start_chapter, end),
+                        None => format!("{} (chapters {}+)", v.title, v.start_chapter),
+                    })
+                    .collect();
+                format!(
+                    "the whole multi-volume manuscript ({}) against the bible and documents, checking cross-volume continuity and callbacks",
+                    labels.join("; ")
+                )
+            };
+            let (report, _) = review(&m, &s, &target).await?;
             let path = report_path(&root, "audit");
             save(&path, &report)?;
             say(format!("Saved {}", path.display()));
-            return Ok(());
+            let rel = path.strip_prefix(&root).unwrap_or(&path).to_path_buf();
+            return Ok(Some(rel));
         }
         Job::Generate { output, task, .. } => (1, task, Some(output)),
         Job::Write { chapters, task } => (chapters, task, None),
         _ => unreachable!(),
     };
     ensure!(count > 0, "Specify one or more chapters");
+    let mut last_output = None;
     for i in 1..=count {
-        let n = chapters(&s).count() + 1;
-        let path = document.clone().unwrap_or_else(|| root.join(chapter(n)));
+        let n = next_chapter_number(&s);
+        let rel = chapter(n);
+        let path = document.clone().unwrap_or_else(|| root.join(&rel));
         let cert = if docs {
             path.with_extension("review.md")
         } else {
@@ -426,22 +476,40 @@ pub async fn execute(root: PathBuf, job: Job, log: Log) -> Result<()> {
             !path.exists() && !cert.exists() && path != cert,
             "Output or certificate already exists"
         );
-        let mut prompt = if docs {
+        let volume_note = if docs || vols.is_empty() {
+            String::new()
+        } else {
+            vols.iter()
+                .find(|v| n >= v.start_chapter && v.end_chapter.is_none_or(|e| n <= e))
+                .map(|v| {
+                    if v.subtitle.trim().is_empty() {
+                        format!(" Active volume: {}.", v.title.trim())
+                    } else {
+                        format!(
+                            " Active volume: {} — {}.",
+                            v.title.trim(),
+                            v.subtitle.trim()
+                        )
+                    }
+                })
+                .unwrap_or_default()
+        };
+        let base_prompt = if docs {
             format!(
                 "Write a detailed Markdown report. Cite paths inline, reconcile exceptions and preserve specific details. {task}"
             )
         } else {
             format!(
-                "Write ONLY chapter {n} (installment {i} of {count} requested this run). Do not include subsequent chapters. Follow canon.toml, outline and style. Plan the next scene, advance the plot, pay off earlier details naturally. Return only finished Markdown with chapter heading. {task}"
+                "Write ONLY chapter {n} (installment {i} of {count} requested this run).{volume_note} Do not include subsequent chapters. Follow canon.toml, outline and style. Plan the next scene, advance the plot, pay off earlier details naturally. Return only finished Markdown with chapter heading. {task}"
             )
         };
+        let mut prompt = base_prompt.clone();
         say(stats(&s));
         say(format!("Drafting {} ({i}/{count})", path.display()));
-        let name = chapter(n);
         let target = if docs {
             "NEW_DRAFT"
         } else {
-            name.to_str().unwrap()
+            rel.to_str().unwrap()
         };
         for attempt in 0..3 {
             let draft = m.ask(&s, &prompt).await?;
@@ -455,8 +523,8 @@ pub async fn execute(root: PathBuf, job: Job, log: Log) -> Result<()> {
             if conflict {
                 if attempt < 2 {
                     say("Revising conflicts…".into());
-                    prompt += &format!(
-                        "\nRevise this draft:\n{}\nResolve these issues:\n{report}",
+                    prompt = format!(
+                        "{base_prompt}\nRevise this draft:\n{}\nResolve these issues:\n{report}",
                         file.text
                     );
                     continue;
@@ -471,12 +539,21 @@ pub async fn execute(root: PathBuf, job: Job, log: Log) -> Result<()> {
             save(&cert, &report)?;
             save(&path, &file.text)?;
             say(format!("Saved {} and {}", path.display(), cert.display()));
+            last_output = Some(if docs {
+                document.clone().unwrap()
+            } else {
+                rel.clone()
+            });
             s.push(file);
             s.sort_by(|a, b| a.path.cmp(&b.path));
             break;
         }
     }
-    Ok(())
+    Ok(last_output)
+}
+
+pub async fn execute(root: PathBuf, job: Job, log: Log) -> Result<()> {
+    execute_run(root, job, log).await.map(|_| ())
 }
 
 #[cfg(test)]
@@ -553,5 +630,39 @@ mod tests {
         assert_eq!(saved["running"], true);
         assert_eq!(saved["message"], "Checking continuity…");
         assert_eq!(saved["logs"].as_array().unwrap().len(), 2);
+    }
+    #[test]
+    fn parses_fenced_json_with_trailing_braces_and_default_conflicts() {
+        let raw = "Here is the audit:\n```json\n{\"evidence\":[{\"claim\":\"ok\",\"path\":\"a\",\"quote\":\"day\"}]}\n```\nNote: {unrelated trailing braces}";
+        let review = parse_review(raw).unwrap();
+        assert_eq!(review.evidence.len(), 1);
+        assert!(review.conflicts.is_empty());
+
+        let plain_fence = "```\n{\"evidence\":[{\"claim\":\"ok\",\"path\":\"a\",\"quote\":\"day\"}]}\n```\nTrailing {braces}";
+        let review2 = parse_review(plain_fence).unwrap();
+        assert_eq!(review2.evidence.len(), 1);
+        assert!(review2.conflicts.is_empty());
+    }
+    #[test]
+    fn typographic_quotes_and_multibyte_utf8_offsets() {
+        let text = "αβγ\n“Don’t look—‘wait’,\nhe said.”\r\n\r\nNext paragraph.";
+        let files = [Source {
+            path: "manuscript/0001.md".into(),
+            text: text.into(),
+        }];
+        let q = "  \"Don't look—'wait', he said.\"  ";
+        let offset = find_quote_offset(text, q).unwrap();
+        assert!(text.is_char_boundary(offset));
+        assert!(text[offset..].starts_with('“'));
+
+        let cited = cite(&files, "./manuscript/0001.md", q).unwrap();
+        assert!(cited.contains("`manuscript/0001.md:2`"));
+
+        let cited_slash = cite(&files, "/manuscript/0001.md", "Next paragraph.").unwrap();
+        assert!(cited_slash.contains("`manuscript/0001.md:5`"));
+
+        // Case mismatch and cross-paragraph breaks still fail
+        assert!(cite(&files, "manuscript/0001.md", "\"don't look—'wait', he said.\"").is_err());
+        assert!(cite(&files, "manuscript/0001.md", "he said.\" Next paragraph.").is_err());
     }
 }
