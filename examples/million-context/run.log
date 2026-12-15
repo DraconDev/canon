@@ -104,3 +104,8 @@ Revising conflicts…
 2523435 input · 3609 output tokens
 Checking continuity and quotations…
 2522513 input · 10198 output tokens
+2522544 input · 10491 output tokens
+Error: Unresolved conflicts. See examples/million-context/reports/0009-2.md
+24 files · 9098124 characters · ~2274531 source tokens (estimate)
+24 files · 9098124 characters · ~2274531 source tokens (estimate)
+Drafting examples/million-context/manuscript/0009.md (1/2)
