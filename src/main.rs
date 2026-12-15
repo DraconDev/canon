@@ -95,7 +95,7 @@ async fn main() -> Result<()> {
             let status_root = root.clone();
             let mut initial_logs = Vec::new();
             engine::cli_status(&status_root, "Starting", true, None, &initial_logs);
-            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
             let pump_root = status_root.clone();
             let pump = tokio::spawn(async move {
                 let mut logs = Vec::new();

@@ -235,7 +235,7 @@ async fn review(m: &Model, s: &[Source], target: &str) -> Result<(String, bool)>
     );
     task.push_str(r#" Return only JSON with exactly these keys: {"evidence":[{"claim":"short fact","path":"source filename","quote":"exact short phrase"}],"conflicts":[]}. Each conflict requires issue, path, quote, other_path and other_quote strings. Quotes must be on one line. Use [] for absent items."#);
     for i in 0..2 {
-        let raw = match m.ask(s, &task, true).await {
+        let raw = match m.ask(s, &task).await {
             Ok(raw) => raw,
             Err(e) if i == 0 => {
                 task += &format!(
@@ -285,7 +285,7 @@ pub async fn generate_report(root: PathBuf, task: String, log: Log) -> Result<Pa
     let prompt = format!(
         "Produce a detailed, source-grounded Markdown report from the complete project context. Preserve important exceptions, connect evidence across files, and cite source paths inline. Do not write fiction or a chapter. Task: {task}"
     );
-    let report = model.ask(&sources, &prompt, false).await?;
+    let report = model.ask(&sources, &prompt).await?;
     let path = (1..)
         .map(|n| root.join("reports").join(format!("report-{n}.md")))
         .find(|path| !path.exists())
@@ -363,7 +363,7 @@ pub async fn execute(root: PathBuf, job: Job, log: Log) -> Result<()> {
             name.to_str().unwrap()
         };
         for attempt in 0..2 {
-            let draft = m.ask(&s, &prompt, false).await?;
+            let draft = m.ask(&s, &prompt).await?;
             say("Checking continuity and quotations…".into());
             s.push(Source {
                 path: target.into(),
