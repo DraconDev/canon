@@ -239,3 +239,7 @@ Saved examples/million-context/manuscript/0014.md and examples/million-context/r
 Auditing manuscript…
 2535579 input · 16000 output tokens
 2535598 input · 1296 output tokens
+2535608 input · 16000 output tokens
+Error: Incomplete generation ("length")
+31 files · 9156684 characters · ~2289171 source tokens (estimate)
+Auditing manuscript…
