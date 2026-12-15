@@ -2,7 +2,7 @@
 
 This project is the larger Canon demonstration. Its documents directory contains 14 complete public-domain books totaling 1,594,675 words and approximately 2,257,994 source tokens by Canon’s offline estimate.
 
-Canon generated the opening eight chapters of *The Archive of Returning Names* from that complete library. Each drafting and review request used roughly 2.5 million input tokens. The generated chapters are in `manuscript/0001.md` through `manuscript/0008.md`, with continuity reports in `reports/`.
+Canon generated the complete ten-chapter arc of *The Archive of Returning Names* (15,286 words) from that complete library. Each drafting and review request used roughly 2.5 million input tokens. The generated chapters are in `manuscript/0001.md` through `manuscript/0010.md`, with continuity reports and full-manuscript audit results in `reports/`.
 
 Run the browser view with
 
