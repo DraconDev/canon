@@ -405,7 +405,7 @@ function render(){
    badge.className='chap-num';badge.textContent=numMatch[1].padStart(2,'0');
    b.append(badge);
    const rawTitle=(f.heading&&!/^\d+$/.test(f.heading))?f.heading:'Chapter '+numMatch[1];
-   const stripped=rawTitle.replace(/^Chapter\s+(?:(?:Twenty|Thirty|Forty|Fifty|Sixty|Seventy|Eighty|Ninety)(?:[- ](?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine))?|One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve|Thirteen|Fourteen|Fifteen|Sixteen|Seventeen|Eighteen|Nineteen|[IVXLCDM]+|\d+)(?:\s*[:.\-–—]\s*|\s+)/i,'');
+   const stripped=rawTitle.replace(/^Chapter\s+(?:(?:Twenty|Thirty|Forty|Fifty|Sixty|Seventy|Eighty|Ninety)(?:[- ](?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine)\b|(?![- ](?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine)\b))|One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve|Thirteen|Fourteen|Fifteen|Sixteen|Seventeen|Eighteen|Nineteen|[IVXLCDM]+|\d+)(?:\s*[:.\-–—]\s*|\s+)/i,'');
    span.textContent=stripped||rawTitle;
   }else{
    b.innerHTML=icon(f.path.startsWith('reports/')?'checklist':f.path.startsWith('bible/')?'notebook':'folder');
