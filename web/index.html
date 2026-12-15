@@ -727,7 +727,7 @@ let hubSelectedId='';
 async function openHub(pushHash=true){
  document.body.classList.add('hub');
  document.title='Canon · Library Hub';
- if(pushHash)history.replaceState(null,'','#home');
+ if(pushHash&&location.hash!=='#home')history.pushState(null,'','#home');
  const books=await api('books').catch(()=>[]);
  const stats=$('hubStats'), list=$('hubList'), insp=$('hubInspector');
  stats.replaceChildren();list.replaceChildren();insp.replaceChildren();
@@ -750,14 +750,15 @@ async function openHub(pushHash=true){
   if(b.id!==bookId){location.href=(b.id?'/?book='+encodeURIComponent(b.id):'/')+(tab==='context'?'#context':'#studio');return}
   document.body.classList.remove('hub');
   document.title=project.title+' · Canon';
+  if(location.hash==='#home'||!location.hash)history.pushState(null,'',tab==='context'?'#context':'#studio');
   if(tab==='context'){
    const ctxFile=files.find(f=>f.path.startsWith('documents/'))||files.find(isContext);
    if(ctxFile)await openFile(ctxFile.path);
-   else{kind='context';render();if(location.hash==='#home'||!location.hash)history.replaceState(null,'','#context')}
+   else{kind='context';render()}
   }else{
    const target=current&&files.some(f=>f.path===current)?current:(chapters()[0]?.path||files[0]?.path||'');
-   if(target){await openFile(target);if(location.hash==='#home'||!location.hash)history.replaceState(null,'','#studio')}
-   else{render();update();if(location.hash==='#home'||!location.hash)history.replaceState(null,'','#studio')}
+   if(target)await openFile(target);
+   else{render();update()}
   }
  };
  const renderInspector=b=>{
@@ -828,14 +829,11 @@ async function openHub(pushHash=true){
  drawRows();
  renderInspector(books.find(b=>b.id===hubSelectedId)||books[0]);
 }
-async function load(){
- [project,files]=await Promise.all([api('project'),api('files')]);
- workspaceSignature=JSON.stringify([project.stats,files.map(f=>[f.path,f.chars,f.heading])]);
- applyProjectMeta(project);
+async function syncRoute(pushHash=false){
  const hash=location.hash.slice(1);
  if(hash==='home'||(!hash&&!bookId)){
   render();update();
-  await openHub(hash==='home');
+  await openHub(pushHash&&hash==='home');
   return;
  }
  document.body.classList.remove('hub');
@@ -845,12 +843,23 @@ async function load(){
   if(ctxFile)await openFile(ctxFile.path);
   return;
  }
+ const [rawPath,rawLine]=hash.split(':');
+ const hashedFile=rawPath&&files.find(x=>encodeURIComponent(x.path)===rawPath);
+ if(hashedFile){
+  await openFile(hashedFile.path,rawLine?Number(rawLine)||0:0);
+  return;
+ }
  if(!current){
-  const [rawPath,rawLine]=hash.split(':');
-  const f=files.find(x=>encodeURIComponent(x.path)===rawPath)||chapters()[0];
-  if(f)await openFile(f.path,rawLine?Number(rawLine)||0:0);
+  const f=chapters()[0]||files[0];
+  if(f)await openFile(f.path);
   else{prose.innerHTML='<p class="empty-state">Add your first chapter or generate one from the studio.</p>';update()}
  }
+}
+async function load(){
+ [project,files]=await Promise.all([api('project'),api('files')]);
+ workspaceSignature=JSON.stringify([project.stats,files.map(f=>[f.path,f.chars,f.heading])]);
+ applyProjectMeta(project);
+ await syncRoute(false);
 }
 async function syncExternal(){
  if(busy||document.body.classList.contains('hub'))return;
@@ -1015,6 +1024,7 @@ document.onkeydown=e=>{
  if(e.altKey&&e.key==='ArrowLeft'&&!$('prevChap').hidden&&!$('prevChap').disabled)$('prevChap').click();
  if(e.altKey&&e.key==='ArrowRight'&&!$('nextChap').hidden&&!$('nextChap').disabled)$('nextChap').click();
 };
+window.addEventListener('hashchange',()=>{syncRoute(false).catch(error)});
 load().then(reconnectRun).then(syncExternal).catch(error);
 setInterval(syncExternal,4000);
 </script></body></html>
