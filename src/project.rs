@@ -171,7 +171,19 @@ pub fn sources(root: &Path, project: bool) -> Result<Sources> {
             text: read_canon_toml(root)?,
         });
         for d in ["bible", "documents", "manuscript"] {
-            collect(root, &root.join(d), &mut out)?;
+            let sub = root.join(d);
+            match fs::symlink_metadata(&sub) {
+                Ok(meta) => {
+                    ensure!(
+                        !meta.file_type().is_symlink(),
+                        "Refusing linked folder {}",
+                        sub.display()
+                    );
+                    collect(root, &sub, &mut out)?;
+                }
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+                Err(err) => return Err(err.into()),
+            }
         }
     } else {
         collect(root, root, &mut out)?;
@@ -354,5 +366,31 @@ start_chapter = 1
 "#,
         );
         assert!(volumes(dir.path()).is_err());
+    }
+
+    #[test]
+    fn sources_allows_missing_optional_folders() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::write(
+            root.join("canon.toml"),
+            "author = \"A\"\nconcept = \"Minimal book\"\nstyle = \"Crisp\"\n",
+        )
+        .unwrap();
+        fs::create_dir(root.join("manuscript")).unwrap();
+        fs::write(root.join("manuscript/0001.md"), "Chapter one.").unwrap();
+
+        let loaded = sources(root, true).unwrap();
+        assert_eq!(loaded.len(), 2);
+        assert_eq!(loaded[0].path, "canon.toml");
+        assert_eq!(loaded[1].path, "manuscript/0001.md");
+
+        #[cfg(unix)]
+        {
+            let target = root.join("outside");
+            fs::create_dir(&target).unwrap();
+            std::os::unix::fs::symlink(&target, root.join("documents")).unwrap();
+            assert!(sources(root, true).is_err());
+        }
     }
 }
