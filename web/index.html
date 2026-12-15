@@ -528,10 +528,12 @@ async function openFile(path,targetLine=0,fromPath=''){
  }
  $('artifactLabel').textContent=path.startsWith('reports/')?'Continuity report':path.startsWith('manuscript/')?'Generated chapter':'Source text';
  $('artifactPath').textContent=path+(targetLine>0?':'+targetLine:'');
- const cb=$('citeBack'), pl=$('pairedLink'), paired=findPaired(path);
- if(returnPath&&returnPath!==path){
+ const cb=$('citeBack'), pl=$('pairedLink'), rawPaired=findPaired(path);
+ const showBack=Boolean(returnPath&&returnPath!==path);
+ const paired=(rawPaired&&(!showBack||rawPaired.path!==returnPath))?rawPaired:null;
+ if(showBack){
   cb.hidden=false;
-  cb.innerHTML=icon('book')+'Back to report';
+  cb.innerHTML=icon('book')+(returnPath.startsWith('reports/')?'Back to report':'Back to source');
   cb.onclick=()=>openFile(returnPath).catch(error);
  }else{
   cb.hidden=true;

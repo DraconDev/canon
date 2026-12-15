@@ -665,7 +665,14 @@ mod tests {
         assert!(cited_slash.contains("`manuscript/0001.md:5`"));
 
         // Case mismatch and cross-paragraph breaks still fail
-        assert!(cite(&files, "manuscript/0001.md", "\"don't look—'wait', he said.\"").is_err());
+        assert!(
+            cite(
+                &files,
+                "manuscript/0001.md",
+                "\"don't look—'wait', he said.\""
+            )
+            .is_err()
+        );
         assert!(cite(&files, "manuscript/0001.md", "he said.\" Next paragraph.").is_err());
     }
     #[test]

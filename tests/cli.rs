@@ -54,9 +54,15 @@ fn sparse_chapters_volumes_and_nested_compile_output() {
 
     // Default compilation without [[volumes]] works with sparse numbering and nested output path
     assert!(
-        run(&["compile", "-p", "series", "--output", "nested/dir/default.md"])
-            .status
-            .success()
+        run(&[
+            "compile",
+            "-p",
+            "series",
+            "--output",
+            "nested/dir/default.md"
+        ])
+        .status
+        .success()
     );
     assert_eq!(
         fs::read_to_string(dir.path().join("nested/dir/default.md")).unwrap(),
@@ -86,9 +92,15 @@ end_chapter = 4
     .unwrap();
 
     assert!(
-        run(&["compile", "-p", "series", "--output", "nested/dir/volumes.md"])
-            .status
-            .success()
+        run(&[
+            "compile",
+            "-p",
+            "series",
+            "--output",
+            "nested/dir/volumes.md"
+        ])
+        .status
+        .success()
     );
     assert_eq!(
         fs::read_to_string(dir.path().join("nested/dir/volumes.md")).unwrap(),

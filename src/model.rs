@@ -5,7 +5,10 @@ use std::{env, ffi::OsString, path::PathBuf, time::Duration};
 pub const MODEL: &str = "subq-savant-1.4";
 pub type Log = tokio::sync::mpsc::UnboundedSender<String>;
 
-fn resolve_api_key(env_key: Result<String, env::VarError>, home: Option<OsString>) -> Result<String> {
+fn resolve_api_key(
+    env_key: Result<String, env::VarError>,
+    home: Option<OsString>,
+) -> Result<String> {
     let raw = match env_key {
         Ok(k) => k,
         Err(env::VarError::NotPresent) => {
